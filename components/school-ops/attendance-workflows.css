@@ -73,7 +73,7 @@
 .roster-search input { height: 29px; padding-left: 28px; border-color: var(--line); background: white; font-size: 9px; }
 .roster-content { padding-bottom: 5px; }
 .roster-table-head, .roster-row { display: grid; grid-template-columns: minmax(150px, 1.3fr) minmax(90px, .9fr) minmax(90px, .8fr) 45px; align-items: center; gap: 8px; }
-.roster-table-head { min-height: 30px; border-top: 1px solid var(--line); background: #f8faf8; color: #87948d; font-size: 8px; }
+.roster-table-head { min-height: 32px; border-top: 1px solid var(--line); background: #f8faf8; color: #6c7b73; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .roster-table-head span, .roster-row > span, .roster-row > time { padding-inline: 9px; }
 .roster-row { min-height: 48px; border-top: 1px solid #eff3f0; color: #6f7e76; font-size: 9px; }
 .roster-person, .register-student { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -139,7 +139,7 @@
 .register-filter-row > button { height: 26px; font-size: 8px; }
 .register-filter-row > button svg { width: 11px; height: 11px; }
 .register-table-heading, .register-student-row { display: grid; grid-template-columns: minmax(145px, 1fr) 78px minmax(180px, 1.4fr); align-items: center; gap: 7px; }
-.register-table-heading { min-height: 29px; padding-inline: 8px; border-top: 1px solid var(--line); background: #f8faf8; color: #87948d; font-size: 8px; }
+.register-table-heading { min-height: 31px; padding-inline: 8px; border-top: 1px solid var(--line); background: #f8faf8; color: #6c7b73; font-size: 9px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .register-table-heading span:last-child { text-align: center; }
 .register-student-row { min-height: 49px; padding-inline: 8px; border-top: 1px solid #eff3f0; }
 .register-unmarked { background: #fffcf8; }
@@ -224,7 +224,7 @@
 .access-team-header [data-slot=badge] { font-size: 9px; }
 .access-team-content { padding-top: 0; }
 .access-team-labels, .access-member-row { display: grid; grid-template-columns: minmax(210px, 1.5fr) minmax(100px, .8fr) minmax(155px, 1fr) 70px; align-items: center; gap: 12px; }
-.access-team-labels { min-height: 31px; border-bottom: 1px solid #edf1ee; color: #94a098; font-size: 8px; font-weight: 650; letter-spacing: .5px; }
+.access-team-labels { min-height: 33px; border-bottom: 1px solid #edf1ee; color: #6c7b73; font-size: 9px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 .access-member-row { min-height: 56px; border-bottom: 1px solid #f0f3f1; }
 .access-member-row:last-child { border-bottom: 0; }
 .access-member-identity { display: flex; align-items: center; gap: 9px; min-width: 0; }
@@ -238,10 +238,11 @@
 .access-member-row [data-slot=badge] { width: fit-content; font-size: 8px; }
 .access-status-active { background: #edf6ef; color: #548167; }
 .access-status-invited { color: #8b774d; }
-.access-invite-dialog { max-width: 440px; }
-.access-invite-fields { display: flex; flex-direction: column; gap: 7px; padding: 8px 0; }
-.access-invite-fields label { margin-top: 3px; color: #59685f; font-size: 10px; font-weight: 600; }
-.access-invite-fields input, .access-invite-fields [data-slot=select-trigger] { min-height: 36px; font-size: 11px; }
+.access-invite-dialog { width: min(640px, calc(100vw - 32px)); max-width: min(640px, calc(100vw - 32px)); padding: 24px; }
+.access-invite-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; padding: 10px 0 8px; }
+.access-invite-fields .record-form-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.access-invite-fields label { color: #59685f; font-size: 10px; font-weight: 600; }
+.access-invite-fields input, .access-invite-fields [data-slot=select-trigger] { width: 100%; min-width: 0; min-height: 38px; font-size: 11px; }
 @media (max-width: 950px) { .access-layout { grid-template-columns: minmax(0, 1fr); } .access-role-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .access-role-note { grid-column: 1 / -1; } }
 @media (max-width: 700px) { .access-control { gap: 10px; } .access-intro { flex-wrap: wrap; gap: 9px; padding: 11px; } .access-intro > div:nth-child(2) { flex: 1; } .access-demo-badge { margin-left: 47px; } .access-invite { margin-left: auto; } .access-stat-grid { gap: 7px; } .access-stat [data-slot=card-content] { padding: 10px; } .access-stat [data-slot=card-content] > span { gap: 4px; font-size: 8px; } .access-stat [data-slot=card-content] > span svg { width: 12px; height: 12px; } .access-stat [data-slot=card-content] > strong { font-size: 19px; } .access-stat [data-slot=card-content] > small { font-size: 7px; } .access-role-list { grid-template-columns: 1fr; } .access-team-content { overflow-x: auto; } .access-team-labels, .access-member-row { min-width: 620px; } .access-matrix-header { align-items: flex-start !important; } .access-matrix-header [data-slot=badge] { margin-top: 2px; } }
 @media (prefers-reduced-motion: reduce) { .access-role-option { transition: none; } }

@@ -1,0 +1,631 @@
+Go Drop – Live Bus Tracking, Student Registration, Route Assignment & Automatic Parent/Guardian Accounts
+The system should work as one connected process, starting when a school registers a student and ending when the parent can securely follow the student's school transport journey.
+
+The key design principle is:
+
+Register student once → link parent/guardian → assign transport route → assign bus and driver → automatically activate parent access → track trips live → send verified notifications → maintain transport history.
+
+We should build three connected applications using the same Go Drop backend:
+1. School Management Web App – manages students, parents, routes, buses, drivers, accounts and permissions.
+2. Driver Mobile App – manages assigned trips, bus inspections, live location sharing and trip operations.
+3. Parent/Guardian Mobile App – shows linked children, transport status, bus tracking, notifications and attendance evidence.
+A student should not need to create an account or remember a password. The parent or guardian receives access through the school-managed registration process.
+1. Overall system workflow
+1. School registers student
+
+Student details, class, branch and admission information
+2. Register parent / guardian
+
+Phone, email, relationship and authorized contacts
+3. Assign student to transport
+
+Route → pickup stop → drop-off stop → bus
+4. System creates parent access
+
+Secure invitation, OTP verification and account activation
+5. Driver starts assigned trip
+
+Driver app shares GPS while the trip is active
+6. Parent tracks child and receives alerts
+
+Boarding, live bus location, arrival, drop-off and trip completion
+This workflow should be automated as much as possible so school administrators do not have to manually create separate accounts for every parent or repeatedly enter the same information.
+2. School web app – student registration and parent linking
+A. Student registration
+Add a student registration wizard with clear steps.
+New Student Registration
+Step 1 of 4
+Step 1 – Student information
+- Admission number
+- Full name
+- Date of birth
+- Gender
+- Student photo
+- Class / grade
+- Academic year
+- Branch / campus
+- Student status
+Step 2 – Parent and guardian information
+- Parent / guardian full name
+- Relationship to student
+- Mobile phone number
+- Email address
+- Residential address
+- Emergency contact
+- Preferred notification language
+Step 3 – Transport information
+- Requires school transport? Yes / No
+- Route
+- Pickup stop
+- Drop-off stop
+- Morning / afternoon / both
+- Transport start date
+Step 4 – Review and activate
+- Verify student details
+- Confirm parent relationship
+- Confirm transport assignment
+- Generate student transport QR
+- Send parent account invitation
+  Ready for registration
+The wizard should support saving a draft, editing existing students, importing students in bulk from Excel, and registering multiple guardians for one student.
+B. Parent and guardian relationships
+Do not store only one parent phone number inside the student table. Create a proper relationship between students and guardian accounts.
+
+For example:
+Student	Guardian	Relationship	Access
+Student A	Parent A	Mother	Full parent access
+Student A	Guardian B	Father	Full parent access
+Student A	Guardian C	Authorized pickup contact	Limited access
+Student B	Parent A	Mother	Full parent access
+This supports one parent managing multiple children, and a student having more than one authorized guardian.
+
+Each guardian relationship should have configurable permissions:
+- View child transport status.
+- View bus location during an active trip.
+- Receive boarding and arrival notifications.
+- View attendance and transport history.
+- Receive school announcements.
+- View approved school documents.
+- Manage notification preferences.
+- View authorized pickup information.
+The school should approve changes to guardian relationships and pickup permissions. A parent must not be able to link themselves to a child simply by knowing the child's admission number.
+3. Automatic parent account creation and credentials
+This is how I recommend implementing the process securely.
+Automated onboarding
+When a student is registered and a parent or guardian is added, Go Drop should automatically:
+1. Check whether the phone number or email already belongs to an existing parent account.
+2. If an account exists, link the new student to that account after verifying the guardian relationship.
+3. If no account exists, create a pending parent account.
+4. Generate a secure, single-use invitation.
+5. Send the invitation by SMS, email or another enabled channel.
+6. Parent opens the invitation, verifies their phone using OTP, and creates their own password or enables an approved passwordless login method.
+7. Parent enters the app and sees only the children linked to their verified account.
+Important security rule: Do not send a permanent password in SMS or automatically assign a predictable password such as the child's admission number. The system should generate an invitation or activation link, not expose account credentials.
+Account activation states
+Status	Meaning
+Pending	Parent record created; invitation not activated
+Invitation Sent	Activation message sent
+OTP Verified	Phone ownership verified
+Active	Parent can log in
+Suspended	Access temporarily disabled
+Revoked	Access removed by authorized school staff
+Example parent invitation
+Go Drop – Parent Access
+Hello Parent/Guardian,
+
+Your child's school has registered you on Go Drop.
+
+Linked student: Student A
+
+School: Example School
+
+You can activate your parent account to:
+- Track your child's school bus during active trips.
+- Receive boarding and arrival notifications.
+- View transport attendance history.
+- Receive school announcements.
+Activation required
+Illustrative invitation. Actual messages should contain a secure, time-limited activation link.
+Parent account examples
+A parent with two children should have one account:
+Parent Account: PARENT-001
+Phone: Verified
+Status: Active
+
+Linked Children:
+├── Student A
+│   ├── Standard 3
+│   └── Route A
+└── Student B
+    ├── Standard 6
+    └── Route C
+The parent logs in once and switches between their children. Do not create two separate accounts for the same parent merely because they have two children.
+4. Live bus tracking – how it should actually work
+dribbble.com
+Live tracking needs a real GPS data source. The system should support two options:
+
+Option A – Dedicated GPS tracker installed in each bus
+- A GPS tracking device is installed in the bus.
+- It sends coordinates, speed, direction and device status to the Go Drop backend.
+- The backend receives data through the tracker provider's API or supported protocol.
+- School management and authorized parents see the bus position.
+This is the stronger option for school fleet monitoring because it can operate independently of a driver's phone.
+
+Option B – Driver mobile app GPS
+- Driver logs in to the Go Drop Driver App.
+- Driver starts an assigned trip.
+- The mobile app requests location permission.
+- It sends GPS coordinates to the backend while the trip is active.
+- The parent app receives the bus location through a live update channel.
+This is a good starting option if the school does not yet have dedicated GPS trackers. It depends on the driver's phone, battery, data connection and background-location permissions.
+
+My recommendation: Design Go Drop to support both. A dedicated tracker should be the preferred fleet source where installed, while the driver app can act as an alternative or backup. Record the source of every location reading and avoid displaying two conflicting positions as if both were authoritative.
+A. Driver starts a trip
+The driver opens the mobile app:
+Driver App – Today's Trips
+Assigned
+Morning Route A
+
+BUS-001 · T 123 ABC
+
+Assigned driver: Driver A
+Students assigned
+
+25
+Boarded
+
+0 / 25
+Trip status
+Not Started
+View driver trip workflow
+Before starting
+- Confirm assigned bus.
+- Complete vehicle safety inspection.
+- Confirm driver identity.
+- Confirm route and trip schedule.
+- Check GPS connectivity.
+- Confirm the assigned attendant, if applicable.
+Start Trip – demonstration onlyThis is a design illustration, not a connected trip-control system.
+When the driver starts the trip:
+1. The system validates the driver, bus and trip assignment.
+2. It verifies required vehicle compliance and safety restrictions.
+3. It activates location collection.
+4. It records the trip start event.
+5. It makes the bus visible to authorized school users and linked parents.
+6. It begins processing student boarding events.
+A driver should not be able to start an unauthorized trip or select a different bus without an approved reassignment.
+B. Live tracking data
+Each location update should store:
+Field	Purpose
+Vehicle ID	Which bus
+Trip ID	Which active journey
+Latitude / longitude	Actual location
+Speed	Recorded speed
+Direction	Direction of travel
+GPS timestamp	Time measured by the device
+Server received time	Time received by Go Drop
+Source	Dedicated GPS or driver app
+Accuracy	GPS accuracy, when provided
+Device status	Connected, delayed or offline
+The map should show:
+- Bus icon and registration number.
+- Current position.
+- Current speed, where supplied.
+- Assigned route and progress.
+- Upcoming stops.
+- Last GPS update.
+- Connection status.
+- Estimated arrival time, where enough valid data exists.
+If location is delayed, the app should show something like Last updated 3 minutes ago rather than claiming it is live.
+C. Who can track the bus?
+User	Visibility
+Director	All school buses
+Transport Manager	Authorized fleet
+Driver	Their assigned active trip
+Parent	Only the bus carrying their linked child, during the relevant active trip
+Attendant	Assigned bus and trip
+Other parents	No access to unrelated buses or children
+For parents, live bus visibility should normally open after their child has been recorded as boarded, and remain available until the child's relevant drop-off event or the trip is completed. Schools can configure limited exceptions.
+
+This avoids giving parents unnecessary access to bus movements outside the journey relevant to their child.
+D. GPS update and alert rules
+Suggested initial settings, adjustable by school and provider:
+Condition	System response
+GPS update received	Update bus location
+No update for 60 seconds	Mark location delayed
+No update for 3 minutes	Notify authorized transport staff
+GPS disconnected	Show location unavailable
+Speed exceeds configured threshold	Record speed event and notify authorized staff
+Bus leaves assigned route corridor	Create route deviation alert
+Bus enters school geofence	Record school arrival event for review
+Bus enters a student's drop-off geofence	Suggest a drop-off event; do not automatically confirm the student was handed over
+Geofences are useful supporting evidence, but they must not replace student QR scans or verified attendance. A bus arriving at a school does not prove that every student on board arrived safely.
+5. Driver mobile app – simple daily operation
+The driver should not have to navigate complicated management screens. The app should focus on the tasks needed to operate the bus safely.
+Go Drop Driver
+Mobile interface
+Driver A
+
+DRV-001 · Assigned to BUS-001
+On duty
+My Bus
+
+Bus information
+My Routes
+
+Assigned journeys
+Inspection
+
+Vehicle safety checks
+GPS Tracking
+
+Location status
+Notifications
+
+Trip updates
+Reports
+
+Trip history
+Today's operations
+1. Check assigned bus and inspection.
+2. Start scheduled trip.
+3. Allow location tracking.
+4. Follow assigned route and stops.
+5. Coordinate student boarding and drop-off with attendant.
+6. Report incidents, delays or breakdowns.
+7. Complete trip and stop GPS sharing for that trip.
+Conceptual mobile screen; actual controls must be connected to authenticated driver actions.
+Driver account creation
+The school should create a driver profile first. Once the driver is approved and assigned, the system can generate a secure activation invitation.
+
+Driver onboarding:
+1. HR registers the driver.
+2. Uploads and verifies licence and required documents.
+3. Adds verified mobile number and email.
+4. Assigns role DRIVER.
+5. Assigns bus and routes.
+6. System sends a secure activation link.
+7. Driver verifies phone using OTP.
+8. Driver sets login credentials.
+9. Driver opens the app and sees assigned trips only.
+If a driver is assigned to another bus, the app should automatically show the new assignment, subject to its effective date and approval.
+Driver restrictions
+The app should prevent or flag:
+- Starting an unassigned trip.
+- Operating a bus marked safety restricted.
+- Operating when mandatory driver qualifications have expired.
+- Starting a trip without required inspection.
+- Completing a trip without resolving or reporting critical exceptions.
+The driver can report an emergency or breakdown even if a normal trip cannot proceed.
+6. Parent/guardian app – simple and useful
+The parent app should be much simpler than the school management app. Parents should not need to understand bus fleet administration, GPS devices or attendance configuration.
+
+The main page should answer four questions immediately:
+1. Where is my child's bus?
+2. Has my child boarded?
+3. When will the bus arrive?
+4. What happened during today's transport?
+Go Drop – Parent
+Good morning · Parent Account
+
+My Children
+Student A
+
+Standard 3 · Route A
+Boarded – verified
+Today's transport
+Bus
+
+T 123 ABC
+Driver
+
+Assigned Driver
+Boarding
+
+6:35 AM
+Destination
+
+School
+Live bus location
+Tracking
+The actual map appears here when the active trip provides valid GPS data.
+
+Last update: illustrative display
+Recent activity
+1. Student boarded bus
+   
+   QR verified · 6:35 AM
+2. Bus on the way to school
+   
+   GPS update · Current trip
+Home
+Tracking
+History
+Profile
+Parent app navigation
+Screen	Purpose
+Home	Children, today's status and alerts
+My Children	Switch between linked children
+Live Tracking	Bus location, trip status and route
+Transport History	Daily, weekly, monthly and yearly evidence
+Notifications	Boarding, arrival, delays and school alerts
+School Information	Contacts, announcements and approved documents
+Authorized Pickup	Approved pickup people and permissions
+Profile & Settings	Contact details, language and notification preferences
+Parent can manage
+- Update permitted contact details.
+- Change notification preferences.
+- View all linked children.
+- View transport reports.
+- Contact the school.
+- View approved notices and documents.
+- Request a guardian or pickup-contact change.
+Changes to a child's school, transport route or guardian ownership must be approved by the school. A parent should not be able to silently change the student's assigned bus or route.
+7. Guardian and authorized pickup management
+It is important to distinguish between a parent/guardian who can log into the app and an authorized pickup person.
+
+For example:
+- Mother – full parent app access.
+- Father – full parent app access.
+- Grandparent – approved guardian access, if authorized.
+- Aunt – pickup authorization only.
+- Emergency contact – contact only, without automatic login.
+A school can issue a secure pickup authorization or one-time verification code for an approved person. The attendant should verify that authorization before releasing the child.
+
+For pickup handover, record:
+- Student.
+- Authorized pickup person's name and relationship.
+- Verification method.
+- Handover time.
+- Staff member who released the student.
+- Optional signature or approved evidence.
+- Any exception or incident.
+Do not treat bus drop-off at a stop as proof that a student was safely handed over to an authorized adult. Those should be separate events where the school's policy requires supervised handover.
+8. Notification engine – automatic events
+Notifications should be triggered from actual system events rather than being manually typed each time.
+Trigger	Parent	School	Driver / Attendant
+Trip started	Optional trip-start alert	Yes	Yes
+Student boarded	Yes	Yes	Recorded
+Bus location delayed	Relevant trip alert if configured	Yes	Yes
+Bus route deviation	Only if school policy enables it	Yes	Yes
+Bus arriving at school	Yes, when verified	Yes	Yes
+Student dropped off	Yes	Yes	Recorded
+Student boarding missing	Yes, as a missing-evidence alert if configured	Yes	Yes
+Trip cancelled	Yes	Yes	Yes
+Bus changed	Yes	Yes	Yes
+Driver changed	Yes	Yes	Yes
+Vehicle safety issue	Appropriate parent alert after verification	Yes	Yes
+School announcement	Yes	Yes	Optional
+Each school should configure which alerts are sent, to whom, when and through which channel.
+Example automatic messages
+Student boarding notification
+Your child has boarded the school bus.
+- Student: Student A
+- Bus: T 123 ABC
+- Route: Route A
+- Time: 6:35 AM
+- Verification: QR scan
+  
+  Live trip notification
+  
+  The school bus is currently on the assigned route. You can view its latest available location in Go Drop.
+  
+  School arrival notification
+  
+  Your child has been recorded as arriving at school.
+- Arrival time: 7:20 AM
+- Verification: QR arrival scan
+The system should retain notification history so parents can check what was sent and when. A failed SMS should not cause the system to delete the in-app notification.
+9. How the school assigns students to routes
+This should be a dedicated transport assignment screen, separate from ordinary student registration.
+Recommended assignment workflow
+Student Transport Assignment
+School administrator
+Example assignment
+
+Student: Student A (STU-001)
+
+Route: Route A – Morning / Afternoon
+
+Pickup stop: Mbezi Stop
+
+Drop-off stop: School Main Gate
+
+Assigned bus: BUS-001
+
+Driver: Driver A
+
+Attendant: Attendant A
+
+Effective date: Start of transport service
+
+Transport schedule: Monday – Friday
+Assignment validation
+Student is registered
+Parent account linked
+Route and stops configured
+Bus and driver assigned
+Transport schedule configured
+Assignment ready
+Illustrative example only.
+Route configuration
+Each route should contain:
+- Route name and code.
+- School/branch.
+- Direction: Morning, Afternoon or Both.
+- Starting point and destination.
+- Ordered stops.
+- GPS coordinates for each stop.
+- Planned arrival and departure times.
+- Pickup and drop-off zones.
+- Assigned buses and drivers.
+- Student capacity and route availability.
+- Operating days.
+- Active dates and status.
+Students should be assigned to individual stops, not just to a route. This makes pickup and drop-off evidence meaningful.
+
+Important: A route and a trip are different records. Route A is the reusable route definition. The morning trip on a particular date is a separate trip instance. The afternoon trip is another instance. This distinction is necessary for accurate history and live tracking.
+10. Recommended backend database structure
+Extend existing Go Drop tables wherever possible.
+Table	Purpose
+students	Existing student records
+guardians	Parent/guardian identity and contact information
+guardian_student_links	Guardian-to-student relationships and permissions
+users	Shared login accounts
+user_roles	Parent, guardian, driver and staff roles
+parent_invitations	Secure account activation invitations
+guardian_devices	Registered parent app devices and push tokens
+transport_routes	Route definitions
+route_stops	Ordered pickup/drop-off locations
+student_transport_assignments	Student, route, stop and effective dates
+vehicles	Bus records
+vehicle_assignments	Driver and bus assignments
+trips	Actual scheduled journeys
+trip_students	Students assigned to each trip
+trip_attendance_events	Boarding and arrival evidence
+gps_devices	Dedicated GPS device information
+vehicle_location_events	Bus GPS history
+vehicle_speed_events	Speed readings and alerts
+geofences	School and stop boundaries
+trip_notifications	Event-based notifications
+notification_logs	Notification delivery history
+pickup_authorizations	Authorized people collecting students
+document_attachments	Supporting document references
+audit_logs	Account, assignment and attendance audit trail
+Important relationships
+SCHOOL
+  ├── STUDENTS
+  │     ├── GUARDIAN_STUDENT_LINKS
+  │     │      └── GUARDIANS
+  │     │             └── USERS (login account)
+  │     └── STUDENT_TRANSPORT_ASSIGNMENTS
+  │            └── TRANSPORT_ROUTES
+  │                   └── ROUTE_STOPS
+  │
+  ├── VEHICLES
+  │     └── VEHICLE_ASSIGNMENTS
+  │            └── DRIVERS
+  │
+  └── TRIPS
+        ├── VEHICLE
+        ├── DRIVER
+        ├── ROUTE
+        ├── TRIP_STUDENTS
+        ├── TRIP_ATTENDANCE_EVENTS
+        ├── VEHICLE_LOCATION_EVENTS
+        └── TRIP_NOTIFICATIONS
+For account security, guardian relationships should be school-scoped, and every API should verify the logged-in user has permission to access the requested student. Use secure token expiry, revocation and refresh-token handling.
+11. API endpoints for FastAPI
+A practical starting endpoint structure:
+/api/v1/
+│
+├── students/
+│   ├── POST   /
+│   ├── GET    /
+│   └── GET    /{student_id}
+│
+├── guardians/
+│   ├── POST   /
+│   ├── POST   /{guardian_id}/link-student
+│   ├── GET    /my-children
+│   └── PATCH  /{guardian_id}/permissions
+│
+├── parent-accounts/
+│   ├── POST   /invite
+│   ├── POST   /verify-otp
+│   ├── POST   /activate
+│   └── POST   /resend-invitation
+│
+├── transport-routes/
+│   ├── POST   /
+│   ├── GET    /
+│   ├── POST   /{route_id}/stops
+│   └── GET    /{route_id}/students
+│
+├── transport-assignments/
+│   ├── POST   /
+│   ├── GET    /student/{student_id}
+│   └── PATCH  /{assignment_id}
+│
+├── trips/
+│   ├── GET    /driver/my-trips
+│   ├── POST   /{trip_id}/start
+│   ├── POST   /{trip_id}/complete
+│   └── GET    /{trip_id}/status
+│
+├── tracking/
+│   ├── POST   /location
+│   ├── GET    /vehicles/{vehicle_id}/latest
+│   ├── GET    /vehicles/{vehicle_id}/history
+│   └── GET    /parent/children/{student_id}/live-trip
+│
+├── trip-attendance/
+│   ├── POST   /scan
+│   ├── POST   /manual
+│   ├── GET    /student/{student_id}/history
+│   └── GET    /trip/{trip_id}/roster
+│
+└── notifications/
+    ├── GET    /my-notifications
+    ├── PATCH  /{notification_id}/read
+    └── GET    /preferences
+For live location and status updates, use WebSockets or a suitable real-time messaging service. Parents should subscribe only to trips involving their linked children. A normal REST endpoint should still provide the latest location when the parent opens the app.
+12. Development architecture
+Go Drop Applications
+
+School Web · Driver Mobile/PWA · Parent Mobile/PWA
+FastAPI Backend
+
+Authentication · RBAC · Student · Guardian · Transport · Trips
+Real-time service
+
+WebSockets · GPS · Events
+Notification service
+
+Push · SMS · Email
+Database
+
+PostgreSQL / existing DB
+Storage
+
+Documents · Images · Evidence
+External integrations
+
+GPS tracker providers · SMS gateway · Push notifications · Maps
+Recommended development technology
+Given your current Go Drop development direction:
+Component	Recommendation
+School web	Next.js / React
+Driver app	Flutter or responsive PWA
+Parent app	Flutter or responsive PWA
+Backend	FastAPI
+Database	PostgreSQL preferred for new deployment; reuse existing database if already established
+Live updates	WebSockets
+GPS maps	Mapbox or MapTiler
+Push notifications	Firebase Cloud Messaging
+SMS	Configurable Tanzanian SMS gateway
+Authentication	JWT access tokens, refresh tokens and OTP activation
+Background tasks	Celery or equivalent
+File storage	S3-compatible object storage
+13. Implementation plan – develop in this order
+Phase	Work	Result
+1	Student, guardian and user relationships	School can register students and link guardians
+2	Automatic account invitation and OTP	Parents can activate accounts without manual account creation
+3	Route, stop and student assignment	Students become connected to transport
+4	Driver accounts and driver mobile interface	Drivers can see their assigned journeys
+5	Trip creation and attendance QR	School can verify boarding and arrivals
+6	GPS tracker and driver GPS integration	Live bus location and history
+7	Parent app and notifications	Parents can follow their linked children
+8	Reports, documents and audit trails	School has full evidence and compliance records
+A particularly important development decision: complete the student–guardian relationship and account-invitation workflow before building the parent tracking screens. Otherwise, you will build tracking functionality without a reliable way to determine which parents are allowed to see which children and buses.
+14. Final recommended user experience
+The final process should feel very simple to each user:
+- School administrator: Registers a student, adds their guardians, assigns a route and activates transport. The system handles parent invitations.
+- Parent: Activates their account once, logs in, sees their children and receives relevant transport notifications automatically.
+- Driver: Logs in, sees today's assigned bus and trips, completes inspections, starts the journey and shares location.
+- Bus attendant: Opens the assigned trip, scans student QR codes, records boarding and drop-off, and handles attendance exceptions.
+- Transport Manager: Sees all buses, live tracking, drivers, route activity, student evidence, alerts and fleet compliance.
+- Director: Sees the complete school transport picture, including costs, safety, legal documents, attendance and operational performance.
+One final rule for the whole system: every event must have a source and an audit trail. A GPS event proves the bus was at a location; a student QR event proves a scan was recorded; a verified handover proves the school recorded a release to an authorized person. Do not treat these as interchangeable evidence.
+
+This design gives Go Drop a complete connection between school administration, fleet operations, drivers, students and parents, without forcing users to manage separate disconnected systems.

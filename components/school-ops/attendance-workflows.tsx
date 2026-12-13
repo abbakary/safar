@@ -1,105 +1,1316 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, ChevronRight, CircleHelp, Clock3, Cloud, CloudOff, QrCode, Radio, Search, ShieldCheck, UserRoundCheck, Wifi, WifiOff } from 'lucide-react'
+import {
+  AlertTriangle, Bell, Check, ChevronRight, CircleHelp, Clock3, Cloud, CloudOff,
+  Edit3, Plus, QrCode, Radio, RotateCcw, Search, ShieldCheck, UserPlus, UserRoundCheck, Wifi, WifiOff,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { TODAY_ISO } from '@/lib/school-ops/seed-data'
+import { useSchoolOps } from '@/lib/school-ops/store'
+import type { ClassAttendanceStatus, NotificationChannel, TransportEventType } from '@/lib/school-ops/types'
 import { cn } from '@/lib/utils'
 
-const roster = [
-  { id: 'GD-0182', name: 'Amani Hassan', className: 'Standard 4A', stop: 'Mbezi Mwisho' },
-  { id: 'GD-0091', name: 'Zawadi Mwakalinga', className: 'Standard 5B', stop: 'Kimara Temboni' },
-  { id: 'GD-0314', name: 'Baraka Joseph', className: 'Standard 2A', stop: 'Sinza Palestina' },
-  { id: 'GD-0047', name: 'Neema Charles', className: 'Standard 7A', stop: 'Tegeta Nyuki' },
-  { id: 'GD-0208', name: 'Imani Juma', className: 'Standard 4B', stop: 'Ubungo Riverside' },
-  { id: 'GD-0163', name: 'Hassan Ally', className: 'Standard 3A', stop: 'Mbezi Mwisho' },
-  { id: 'GD-0227', name: 'Aisha Omari', className: 'Standard 6B', stop: 'Kimara Temboni' },
+const STAGES: TransportEventType[] = [
+  'Morning boarding',
+  'Arrival at school',
+  'Afternoon boarding',
+  'Arrival at home stop',
 ]
 
-type TripStudent = { state: 'Not boarded' | 'Boarded' | 'Arrived'; time?: string }
+export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: string) => void }) {
+  const {
+    trips,
+    vehicles,
+    drivers,
+    students,
+    attendanceEvents,
+    inspections,
+    getBusCompliance,
+    getDriverEligibility,
+    recordBusAttendanceEvent,
+    syncOfflineEvents,
+    updateTripStatus,
+  } = useSchoolOps()
 
-export function BusAttendance() {
-  const [stage, setStage] = useState<'Boarding' | 'Arrival'>('Boarding')
-  const [started, setStarted] = useState(false)
+  const [selectedTripId, setSelectedTripId] = useState(trips[0]?.id ?? 'trp-001')
+  const [stage, setStage] = useState<TransportEventType>('Morning boarding')
   const [offline, setOffline] = useState(false)
-  const [queuedCount, setQueuedCount] = useState(0)
-  const [lastSyncTime, setLastSyncTime] = useState('06:49')
-  const [students, setStudents] = useState<Record<string, TripStudent>>(() => Object.fromEntries(roster.map((student, index) => [student.id, { state: index < 4 ? 'Boarded' : 'Not boarded', time: index < 4 ? ['06:31', '06:36', '06:42', '06:47'][index] : undefined }])))
   const [search, setSearch] = useState('')
-  const [lastScanned, setLastScanned] = useState('Amani Hassan')
-  const [lastScannedTime, setLastScannedTime] = useState('06:47')
+  const [manualOpen, setManualOpen] = useState(false)
+  const [manualStudentId, setManualStudentId] = useState('')
+  const [manualReason, setManualReason] = useState('')
 
-  const boardedCount = Object.values(students).filter((student) => student.state !== 'Not boarded').length
-  const arrivedCount = Object.values(students).filter((student) => student.state === 'Arrived').length
-  const eligible = roster.filter((student) => stage === 'Boarding' ? students[student.id].state === 'Not boarded' : students[student.id].state === 'Boarded')
-  const visibleRoster = roster.filter((student) => `${student.name} ${student.className} ${student.stop}`.toLowerCase().includes(search.toLowerCase()))
+  const activeTrip = trips.find((t) => t.id === selectedTripId) ?? trips[0]
+  const activeBus = vehicles.find((v) => v.id === activeTrip?.vehicleId)
+  const activeDriver = drivers.find((d) => d.id === activeTrip?.driverId)
+  const busComp = activeBus ? getBusCompliance(activeBus.id) : null
+  const drvElig = activeDriver ? getDriverEligibility(activeDriver.id) : null
+  const todayInspection = inspections.find((i) => i.vehicleId === activeBus?.id && i.date === TODAY_ISO)
 
-  const simulateScan = () => {
-    if (!started) { toast.error('Start the trip after checking the vehicle inspection.'); return }
-    const next = eligible[0]
-    if (!next) { toast.info(stage === 'Boarding' ? 'All assigned students are already boarded.' : 'All boarded students have arrived.'); return }
-    setStudents((current) => ({ ...current, [next.id]: { state: stage === 'Boarding' ? 'Boarded' : 'Arrived', time: stage === 'Boarding' ? '06:52' : '07:46' } }))
-    setLastScanned(next.name)
-    setLastScannedTime(stage === 'Boarding' ? '06:52' : '07:46')
-    if (offline) {
-      setQueuedCount((count) => count + 1)
-      toast.success(`${next.name} saved on device. It will sync when you’re back online.`)
+  const tripRoster = useMemo(() => {
+    if (!activeTrip) return []
+    return students.filter((s) => s.routeCode === activeTrip.routeCode || s.assignedVehicleId === activeTrip.vehicleId)
+  }, [students, activeTrip])
+
+  const visibleRoster = tripRoster.filter((s) =>
+    `${s.fullName} ${s.className} ${s.assignedStop} ${s.admissionNumber}`.toLowerCase().includes(search.toLowerCase()),
+  )
+
+  const todayEvents = useMemo(
+    () => attendanceEvents.filter((e) => e.eventDate === TODAY_ISO && e.eventType === stage),
+    [attendanceEvents, stage],
+  )
+
+  const queuedCount = attendanceEvents.filter((e) => e.syncStatus === 'Queued offline').length
+  const recordedForStage = tripRoster.filter((s) =>
+    todayEvents.some((e) => e.studentId === s.id && e.evidenceState !== 'Missing evidence'),
+  ).length
+
+  const nextUnscanned = tripRoster.find(
+    (s) => !todayEvents.some((e) => e.studentId === s.id && e.evidenceState !== 'Missing evidence'),
+  )
+
+  const handleQrScan = () => {
+    if (!activeTrip) return
+    if (activeTrip.status === 'Scheduled') {
+      toast.error('Start the trip first after confirming the pre-trip inspection.')
+      return
+    }
+    if (!nextUnscanned) {
+      toast.info(`All ${tripRoster.length} roster students already have ${stage} recorded.`)
+      return
+    }
+    const res = recordBusAttendanceEvent({
+      studentId: nextUnscanned.id,
+      tripId: activeTrip.id,
+      eventType: stage,
+      method: 'QR scan',
+      offline,
+      recorderName: activeTrip.attendantName,
+      deviceId: 'TAB-BUS01-A',
+    })
+    if (res.ok) toast.success(offline ? `${res.message} Saved offline.` : res.message)
+    else toast.error(res.message)
+  }
+
+  const handleManualSubmit = () => {
+    if (!activeTrip || !manualStudentId) return
+    const res = recordBusAttendanceEvent({
+      studentId: manualStudentId,
+      tripId: activeTrip.id,
+      eventType: stage,
+      method: 'Manual list',
+      manualReason,
+      offline,
+      recorderName: activeTrip.attendantName,
+      deviceId: 'TAB-BUS01-A',
+    })
+    if (!res.ok) {
+      toast.error(res.message)
+      return
+    }
+    setManualOpen(false)
+    setManualReason('')
+    toast.success(`${res.message} Tagged as Manual entry for review.`)
+  }
+
+  const handleTripToggle = () => {
+    if (!activeTrip) return
+    if (activeTrip.status !== 'In Progress') {
+      if (busComp?.tripBlocked) {
+        toast.error(`Cannot start trip: ${busComp.blockReasons[0]}`)
+        return
+      }
+      if (drvElig && !drvElig.eligible) {
+        toast.error(`Cannot start trip: ${drvElig.reasons[0]}`)
+        return
+      }
+      updateTripStatus(activeTrip.id, 'In Progress')
+      toast.success(`Trip started · ${activeTrip.name}`)
     } else {
-      setLastSyncTime(stage === 'Boarding' ? '06:52' : '07:46')
-      toast.success(`${next.name} ${stage === 'Boarding' ? 'boarded' : 'arrived'} successfully.`)
+      updateTripStatus(activeTrip.id, 'Completed')
+      toast.success('Trip completed. Attendance evidence locked.')
     }
   }
 
-  return <div className="workflow-grid">
-    <div className="workflow-main">
-      <Card className="trip-command-card"><CardContent className="trip-command-content"><div className="trip-route-icon"><QrCode /></div><div className="trip-command-copy"><div className="trip-command-eyebrow"><span className={started ? 'sync-dot' : 'sync-dot sync-wait'} />{started ? 'TRIP IN PROGRESS' : 'READY TO START'}</div><h2>Morning pickup · Route R-04</h2><p>Mbezi Beach loop · Toyota Coaster · T 892 DKT</p><div className="trip-crew"><span>Driver <strong>Joseph Mushi</strong></span><i /><span>Attendant <strong>Rehema Peter</strong></span></div></div><div className="trip-quick-stats"><span><strong>{boardedCount}<small> / 28</small></strong>Boarded</span><span><strong>{arrivedCount}<small> / {boardedCount}</small></strong>Arrived</span></div></CardContent></Card>
-      <Card className="scan-card"><CardHeader className="scan-card-header"><div><div className="title-with-icon"><span className="section-icon teal"><QrCode /></span><CardTitle>Student trip attendance</CardTitle></div><p>Each scan is recorded separately for boarding and arrival.</p></div><div className="offline-control"><span className={offline ? 'offline-label' : 'online-label'}>{offline ? <><WifiOff /> Offline</> : <><Wifi /> Online</>}</span><Switch checked={offline} onCheckedChange={(value) => { setOffline(value); if (!value && queuedCount > 0) { setQueuedCount(0); setLastSyncTime(stage === 'Boarding' ? '06:52' : '07:46'); toast.success('Offline attendance synced.') } }} aria-label="Simulate offline mode" /></div></CardHeader><CardContent className="scan-content"><div className="stage-switch" role="tablist" aria-label="Attendance stage"><button role="tab" aria-selected={stage === 'Boarding'} className={stage === 'Boarding' ? 'stage-active' : ''} onClick={() => setStage('Boarding')}><span className="stage-number">1</span>Boarding <span>{boardedCount}</span></button><span className="stage-connector" /><button role="tab" aria-selected={stage === 'Arrival'} className={stage === 'Arrival' ? 'stage-active' : ''} onClick={() => setStage('Arrival')}><span className="stage-number">2</span>Arrival <span>{arrivedCount}</span></button></div>
-        <div className="scan-action-panel"><div className="scan-animation"><span className="scan-corner scan-tl" /><span className="scan-corner scan-tr" /><span className="scan-corner scan-bl" /><span className="scan-corner scan-br" /><QrCode /></div><div className="scan-action-copy"><Badge variant="secondary" className="stage-badge">{stage} scan</Badge><h3>{stage === 'Boarding' ? 'Scan as each student boards' : 'Scan again on arrival'}</h3><p>{stage === 'Boarding' ? 'The student’s trip roster and card are validated before the scan is added.' : 'Arrival is its own event. A boarding scan will never mark a student as arrived.'}</p><div className="scan-last"><span className="scan-success"><Check /></span><span>Last scan · <strong>{lastScanned}</strong></span><time>{lastScannedTime}</time></div></div></div>
-        <div className="scan-buttons"><Button className="primary-action scan-button" onClick={simulateScan}><QrCode data-icon="inline-start" />Simulate QR scan</Button><Button variant="outline" className="scan-button" onClick={() => toast.info('Manual lookup is available in the student search below.')}><Search data-icon="inline-start" />Manual lookup</Button></div>
-        <div className={cn('sync-banner', offline && 'sync-banner-offline')}><span>{offline ? <CloudOff /> : <Cloud />}</span><div><strong>{offline ? 'Offline mode · scans saved on this device' : 'All trip events are synced'}</strong><small>{offline ? 'Your queue will sync automatically when connectivity returns.' : `Last synced at ${lastSyncTime} EAT · Original scan times are preserved.`}</small></div><Badge variant="secondary">{offline ? `${queuedCount} queued` : 'Up to date'}</Badge></div>
-      </CardContent></Card>
-      <Card className="roster-card"><CardHeader className="roster-header"><div><CardTitle>Trip roster</CardTitle><p>Assigned students · 7 shown of 28</p></div><div className="roster-search"><Search /><Input aria-label="Search trip roster" placeholder="Find a student…" value={search} onChange={(event) => setSearch(event.target.value)} /></div></CardHeader><CardContent className="roster-content"><div className="roster-table-head"><span>Student</span><span>Boarding point</span><span>Trip status</span><span>Time</span></div>{visibleRoster.map((student) => { const event = students[student.id]; return <div className="roster-row" key={student.id}><span className="roster-person"><span className="student-avatar">{student.name.split(' ').map((name) => name[0]).join('')}</span><span><strong>{student.name}</strong><small>{student.className} · {student.id}</small></span></span><span className="roster-stop">{student.stop}</span><span><span className={cn('status-pill', event.state === 'Arrived' ? 'status-positive' : event.state === 'Boarded' ? 'status-warning' : 'status-neutral')}><i />{event.state}</span></span><time>{event.time ?? '—'}</time></div> })}{visibleRoster.length === 0 && <div className="roster-empty">No students match your search.</div>}</CardContent></Card>
+  return (
+    <div className="workflow-grid">
+      <div className="workflow-main">
+        {/* Trip Selector + Command Card */}
+        <Card className="trip-command-card">
+          <CardContent className="trip-command-content flex-wrap">
+            <div className="trip-route-icon"><QrCode /></div>
+            <div className="trip-command-copy">
+              <div className="trip-command-eyebrow">
+                <span className={activeTrip?.status === 'In Progress' ? 'sync-dot' : 'sync-dot sync-wait'} />
+                {activeTrip?.status.toUpperCase() ?? 'TRIP'}
+              </div>
+              <h2>{activeTrip?.name ?? 'Select a trip'}</h2>
+              <p>
+                {activeBus?.registrationNumber ?? '—'} ({activeBus?.make} {activeBus?.model}) · Route {activeTrip?.routeCode}
+              </p>
+              <div className="trip-crew">
+                <span>Driver <strong>{activeDriver?.fullName ?? '—'}</strong></span>
+                <i />
+                <span>Attendant <strong>{activeTrip?.attendantName ?? '—'}</strong></span>
+              </div>
+            </div>
+            <div className="flex flex-col items-end gap-2">
+              <Select value={selectedTripId} onValueChange={(v) => v && setSelectedTripId(v)}>
+                <SelectTrigger className="h-8 w-[205px] text-[10px]" aria-label="Choose trip">
+                  <SelectValue>
+                    {(val: string | null) => {
+                      const t = trips.find((x) => x.id === val)
+                      return t ? `${t.name} (${t.status})` : 'Choose trip'
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {trips.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>{t.name} ({t.status})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="trip-quick-stats border-0 pl-0">
+                <span><strong>{recordedForStage}<small> / {tripRoster.length}</small></strong>{stage}</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Policy Block Warning if Bus/Driver Restricted */}
+        {(busComp?.tripBlocked || (drvElig && !drvElig.eligible)) && (
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[11px] text-[#964231]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <strong>Dispatch restriction active:</strong>{' '}
+              {[...(busComp?.blockReasons ?? []), ...(drvElig?.reasons ?? [])].join(' · ')}
+            </div>
+          </div>
+        )}
+
+        {/* Scan Card */}
+        <Card className="scan-card">
+          <CardHeader className="scan-card-header">
+            <div>
+              <div className="title-with-icon">
+                <span className="section-icon teal"><QrCode /></span>
+                <CardTitle>Student transport evidence capture</CardTitle>
+              </div>
+              <p>Boarding and arrival are strictly separate events. QR scan is default; digital list fallback requires a reason.</p>
+            </div>
+            <div className="offline-control">
+              <span className={offline ? 'offline-label' : 'online-label'}>
+                {offline ? <><WifiOff /> Offline</> : <><Wifi /> Online</>}
+              </span>
+              <Switch
+                checked={offline}
+                onCheckedChange={(val) => {
+                  setOffline(val)
+                  if (!val && queuedCount > 0) {
+                    const synced = syncOfflineEvents()
+                    toast.success(`Synced ${synced} offline attendance record(s) with original timestamps preserved.`)
+                  }
+                }}
+                aria-label="Toggle offline capture mode"
+              />
+            </div>
+          </CardHeader>
+
+          <CardContent className="scan-content">
+            {/* 4-Stage Switch */}
+            <div className="stage-switch flex-wrap gap-1" role="tablist" aria-label="Transport evidence stage">
+              {STAGES.map((st, idx) => {
+                const cnt = tripRoster.filter((s) =>
+                  attendanceEvents.some((e) => e.studentId === s.id && e.eventDate === TODAY_ISO && e.eventType === st && e.evidenceState !== 'Missing evidence'),
+                ).length
+                return (
+                  <button
+                    key={st}
+                    role="tab"
+                    aria-selected={stage === st}
+                    className={stage === st ? 'stage-active' : ''}
+                    onClick={() => setStage(st)}
+                  >
+                    <span className="stage-number">{idx + 1}</span>
+                    {st}
+                    <span>{cnt}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="scan-action-panel">
+              <div className="scan-animation">
+                <span className="scan-corner scan-tl" />
+                <span className="scan-corner scan-tr" />
+                <span className="scan-corner scan-bl" />
+                <span className="scan-corner scan-br" />
+                <QrCode />
+              </div>
+              <div className="scan-action-copy">
+                <Badge variant="secondary" className="stage-badge">{stage}</Badge>
+                <h3>{nextUnscanned ? `Ready to scan: ${nextUnscanned.fullName}` : `All ${tripRoster.length} roster students recorded`}</h3>
+                <p>
+                  {stage.includes('Arrival')
+                    ? 'Arrival is verified independently. Boarding scans never mark a student as arrived.'
+                    : 'Records student ID, bus, trip, timestamp, recorder and device ID.'}
+                </p>
+                <div className="scan-last">
+                  <span className="scan-success"><Check /></span>
+                  <span>Next stop: <strong>{nextUnscanned?.assignedStop ?? 'Route complete'}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div className="scan-buttons">
+              <Button className="primary-action scan-button" onClick={handleQrScan}>
+                <QrCode data-icon="inline-start" /> Simulate QR scan
+              </Button>
+              <Button
+                variant="outline"
+                className="scan-button"
+                onClick={() => {
+                  setManualStudentId(nextUnscanned?.id ?? tripRoster[0]?.id ?? '')
+                  setManualOpen(true)
+                }}
+              >
+                <Search data-icon="inline-start" /> Manual digital list fallback
+              </Button>
+            </div>
+
+            <div className={cn('sync-banner', offline && 'sync-banner-offline')}>
+              <span>{offline ? <CloudOff /> : <Cloud />}</span>
+              <div>
+                <strong>
+                  {offline
+                    ? 'Offline mode · scans queued safely on device'
+                    : 'All attendance evidence synced to school ledger'}
+                </strong>
+                <small>
+                  {offline
+                    ? 'Duplicate scans are blocked; original timestamps are preserved on sync.'
+                    : 'Manual entries are visibly tagged and routed for supervisor review.'}
+                </small>
+              </div>
+              <Badge variant="secondary">{offline ? `${queuedCount} queued` : 'Synced'}</Badge>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Trip Roster with QR vs Manual badge */}
+        <Card className="roster-card">
+          <CardHeader className="roster-header">
+            <div>
+              <CardTitle>Assigned trip roster · {stage}</CardTitle>
+              <p>{tripRoster.length} students on {activeTrip?.routeCode}</p>
+            </div>
+            <div className="roster-search">
+              <Search />
+              <Input
+                aria-label="Search trip roster"
+                placeholder="Find a student…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          </CardHeader>
+
+          <CardContent className="roster-content">
+            <div className="roster-table-head">
+              <span>Student</span>
+              <span>Assigned stop</span>
+              <span>Evidence status</span>
+              <span>Time</span>
+            </div>
+            {visibleRoster.map((student) => {
+              const ev = todayEvents.find((e) => e.studentId === student.id)
+              return (
+                <div className="roster-row" key={student.id}>
+                  <button
+                    onClick={() => onOpenStudent?.(student.id)}
+                    className="roster-person text-left hover:underline"
+                  >
+                    <span className="student-avatar">
+                      {student.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
+                    </span>
+                    <span>
+                      <strong>{student.fullName}</strong>
+                      <small>{student.className} · {student.admissionNumber}</small>
+                    </span>
+                  </button>
+                  <span className="roster-stop">{student.assignedStop}</span>
+                  <span>
+                    <span
+                      className={cn(
+                        'status-pill',
+                        ev?.evidenceState === 'Verified'
+                          ? 'status-positive'
+                          : ev?.evidenceState === 'Manual entry'
+                            ? 'status-warning'
+                            : ev?.evidenceState === 'Missing evidence'
+                              ? 'status-negative'
+                              : 'status-neutral',
+                      )}
+                    >
+                      <i />
+                      {ev ? `${ev.evidenceState} (${ev.method})` : 'Not recorded'}
+                    </span>
+                  </span>
+                  <time>{ev?.timestamp ?? '—'}</time>
+                </div>
+              )
+            })}
+            {visibleRoster.length === 0 && <div className="roster-empty">No students match your search.</div>}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Checklist Sidebar */}
+      <aside className="workflow-side">
+        <Card className="route-card">
+          <CardHeader>
+            <CardTitle>Trip readiness checklist</CardTitle>
+            <p>Policy enforcement before trip start</p>
+          </CardHeader>
+          <CardContent className="route-checklist">
+            <div className={cn('checklist-item', todayInspection?.result === 'Good' && 'complete')}>
+              <span><ShieldCheck /></span>
+              <div>
+                <strong>Daily vehicle inspection</strong>
+                <small>{todayInspection ? `${todayInspection.result} · ${todayInspection.time}` : 'Not submitted today'}</small>
+              </div>
+              <Check />
+            </div>
+            <div className={cn('checklist-item', !busComp?.tripBlocked && drvElig?.eligible && 'complete')}>
+              <span><UserRoundCheck /></span>
+              <div>
+                <strong>Compliance &amp; driver licence</strong>
+                <small>{busComp?.tripBlocked || !drvElig?.eligible ? 'Blocked by policy' : 'Verified & cleared'}</small>
+              </div>
+              {busComp?.tripBlocked || !drvElig?.eligible ? <Clock3 /> : <Check />}
+            </div>
+            <div className="checklist-progress">
+              <div>
+                <span>{stage} recorded</span>
+                <strong>{recordedForStage} / {tripRoster.length}</strong>
+              </div>
+              <Progress value={tripRoster.length ? (recordedForStage / tripRoster.length) * 100 : 0} />
+            </div>
+            <Button className="primary-action trip-toggle" onClick={handleTripToggle}>
+              {activeTrip?.status === 'In Progress' ? 'Complete trip' : 'Start trip'}
+            </Button>
+            <p className="checklist-foot">
+              Expired legal documents, safety defects or expired driver licences automatically block trip start.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="attention-mini">
+          <CardContent>
+            <span className="section-icon coral"><CircleHelp /></span>
+            <div>
+              <strong>Student missing from scan?</strong>
+              <small>Missing scans are flagged as missing evidence — never assumed absent.</small>
+            </div>
+            <button aria-label="About missing evidence" onClick={() => toast.info('Parents receive an honest missing-evidence alert instead of a false confirmation.')}>
+              <ChevronRight />
+            </button>
+          </CardContent>
+        </Card>
+
+        <div className="workflow-fact">
+          <Radio />
+          <span>
+            <strong>Immutable evidence log</strong>
+            <small>Original QR and manual entries are retained permanently; corrections create linked audit records.</small>
+          </span>
+        </div>
+      </aside>
+
+      {/* Manual Digital List Fallback Dialog */}
+      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Manual attendance entry · {stage}</DialogTitle>
+            <DialogDescription>
+              Use only when QR scanning is unavailable. Manual entries require a reason and are visibly marked for supervisor review.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field record-form-field-wide">
+              <label>Select student from assigned trip roster <span>*</span></label>
+              <Select value={manualStudentId} onValueChange={(v) => setManualStudentId(v ?? manualStudentId)}>
+                <SelectTrigger>
+                  <SelectValue>
+                    {(val: string | null) => {
+                      const s = tripRoster.find((x) => x.id === val)
+                      return s ? `${s.fullName} (${s.className})` : 'Select student'
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {tripRoster.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.fullName} ({s.className} · {s.assignedStop})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Reason for manual entry <span>*</span></label>
+              <Input
+                placeholder="e.g. QR badge forgotten at home / Scanner camera smudge"
+                value={manualReason}
+                onChange={(e) => setManualReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManualOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleManualSubmit}>Record manual entry</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
-    <aside className="workflow-side"><Card className="route-card"><CardHeader><CardTitle>Trip checklist</CardTitle><p>Before the bus gets moving</p></CardHeader><CardContent className="route-checklist"><div className="checklist-item complete"><span><ShieldCheck /></span><div><strong>Vehicle inspection</strong><small>Passed · 05:38</small></div><Check /></div><div className={started ? 'checklist-item complete' : 'checklist-item'}><span><UserRoundCheck /></span><div><strong>Assigned crew</strong><small>Joseph Mushi + Rehema Peter</small></div>{started ? <Check /> : <Clock3 />}</div><div className="checklist-progress"><div><span>Students accounted for</span><strong>{arrivedCount} / 28</strong></div><Progress value={(arrivedCount / 28) * 100} /></div><Button className="primary-action trip-toggle" onClick={() => { if (!started) { setStarted(true); toast.success('Trip started · Route R-04') } else { setStarted(false); setStage('Boarding'); toast.success('Trip ended. Attendance is saved.') } }}>{started ? 'End trip' : 'Start trip'}</Button><p className="checklist-foot">Trips can start only after a valid daily inspection is complete.</p></CardContent></Card>
-      <Card className="attention-mini"><CardContent><span className="section-icon coral"><CircleHelp /></span><div><strong>Student not on this trip?</strong><small>Flag an exception for office follow-up. Don’t add them to the roster.</small></div><button aria-label="Learn about trip exceptions" onClick={() => toast.info('An exception alerts the office without changing the assigned trip roster.')}><ChevronRight /></button></CardContent></Card><div className="workflow-fact"><Radio /><span><strong>Audit-safe attendance</strong><small>Raw scans are retained; corrections use a separate review flow.</small></span></div></aside>
-  </div>
+  )
 }
 
-const classRoster = [
-  { id: '0182', name: 'Amani Hassan', time: '07:42' },
-  { id: '0091', name: 'Zawadi Mwakalinga', time: '07:48' },
-  { id: '0314', name: 'Baraka Joseph', time: '—' },
-  { id: '0047', name: 'Neema Charles', time: '—' },
-  { id: '0208', name: 'Imani Juma', time: '07:55' },
-  { id: '0163', name: 'Hassan Ally', time: '07:51' },
-  { id: '0227', name: 'Aisha Omari', time: '—' },
-  { id: '0156', name: 'Hawa Issa', time: '08:05' },
-]
-const attendanceStates = ['Present', 'Absent', 'Late', 'Excused', 'Sick'] as const
+const attendanceStates: ClassAttendanceStatus[] = ['Present', 'Absent', 'Late', 'Excused', 'Sick']
 
-type RegisterStatus = typeof attendanceStates[number]
+export function ClassRegister({
+  onAddStudent,
+  createModalExternalOpen,
+  onCreateModalExternalOpenChange,
+}: {
+  onAddStudent?: () => void
+  createModalExternalOpen?: boolean
+  onCreateModalExternalOpenChange?: (open: boolean) => void
+}) {
+  const {
+    activeRole,
+    activeBranch,
+    students,
+    attendanceEvents,
+    staffMembers,
+    classRegisters,
+    classCorrections,
+    createClassRegister,
+    updateClassRegisterMeta,
+    addStudentToClassRegister,
+    markClassStudent,
+    markAllClassPresent,
+    submitClassRegister,
+    reopenClassRegister,
+    requestClassCorrection,
+    resolveClassCorrection,
+    notifyAbsentClassGuardians,
+  } = useSchoolOps()
 
-export function ClassRegister() {
-  const [statuses, setStatuses] = useState<Record<string, RegisterStatus | null>>(() => Object.fromEntries(classRoster.map((student, index) => [student.id, index === 2 ? null : 'Present'])))
-  const [submitted, setSubmitted] = useState(false)
+  const [selectedSessionId, setSelectedSessionId] = useState(classRegisters[0]?.id ?? 'reg-4a')
   const [filter, setFilter] = useState<'All students' | 'Unmarked' | 'Absent'>('All students')
-  const marked = useMemo(() => Object.values(statuses).filter(Boolean).length, [statuses])
-  const absent = Object.values(statuses).filter((status) => status === 'Absent' || status === 'Sick').length
-  const students = classRoster.filter((student) => filter === 'All students' || (filter === 'Unmarked' ? !statuses[student.id] : statuses[student.id] === 'Absent' || statuses[student.id] === 'Sick'))
-  const mark = (id: string, status: RegisterStatus) => {
-    if (submitted) { toast.info('This register is closed. Request a correction to make a change.'); return }
-    setStatuses((current) => ({ ...current, [id]: status }))
+
+  // Internal modal states (New Register can also be opened from parent header button)
+  const [internalCreateOpen, setInternalCreateOpen] = useState(false)
+  const createOpen = createModalExternalOpen !== undefined ? createModalExternalOpen : internalCreateOpen
+  const setCreateOpen = (next: boolean) => {
+    setInternalCreateOpen(next)
+    onCreateModalExternalOpenChange?.(next)
   }
 
-  return <div className="class-register-grid"><div className="register-main"><Card className="register-context"><CardContent><div className="class-symbol">4A</div><div className="class-context-copy"><div className="trip-command-eyebrow"><span className="sync-dot" />MORNING REGISTER · OPEN UNTIL 09:30</div><h2>Standard 4A <span>·</span> 8 students</h2><p>Teacher Rehema Mollel · Friday, 12 December 2026</p></div><div className="register-progress"><strong>{marked}<small> / {classRoster.length}</small></strong><span>marked</span></div></CardContent></Card>
-      <Card className="register-card"><CardHeader className="register-card-header"><div><CardTitle>Class register</CardTitle><p>Mark every student before submitting the morning session.</p></div><div className="register-summary"><span><i className="legend-green" />Present <strong>{Object.values(statuses).filter((status) => status === 'Present').length}</strong></span><span><i className="legend-orange" />Absent <strong>{absent}</strong></span></div></CardHeader><CardContent className="register-table-content"><div className="register-filter-row"><div className="register-filters">{(['All students', 'Unmarked', 'Absent'] as const).map((item) => <button key={item} onClick={() => setFilter(item)} className={filter === item ? 'filter-chip filter-chip-active' : 'filter-chip'}>{item}{item === 'Unmarked' && <span>{classRoster.length - marked}</span>}</button>)}</div><Button variant="outline" size="sm" disabled={submitted} onClick={() => setStatuses(Object.fromEntries(classRoster.map((student) => [student.id, 'Present'])))}><Check data-icon="inline-start" />Mark all present</Button></div>
-        <div className="register-table-heading"><span>Student</span><span>Bus arrival</span><span>Attendance</span></div>{students.map((student) => <div className={cn('register-student-row', !statuses[student.id] && 'register-unmarked')} key={student.id}><div className="register-student"><span className="student-avatar">{student.name.split(' ').map((name) => name[0]).join('')}</span><span><strong>{student.name}</strong><small>ID GD-{student.id}</small></span></div><span className="arrival-note">{student.time === '—' ? 'Not scanned' : `Arrived ${student.time}`}</span><div className="attendance-options">{attendanceStates.map((status) => <button key={status} disabled={submitted} className={cn('attendance-option', statuses[student.id] === status && 'option-selected', statuses[student.id] === status && `option-${status.toLowerCase()}`)} onClick={() => mark(student.id, status)} aria-pressed={statuses[student.id] === status}>{status}</button>)}</div></div>)}
-        {students.length === 0 && <div className="roster-empty">No students in this filter.</div>}
-        <div className="register-submit-row"><span>{submitted ? <><Check />Submitted · register is now read-only</> : marked === classRoster.length ? <><ShieldCheck />All students marked. Ready to submit.</> : <><CircleHelp />Mark the remaining {classRoster.length - marked} students to submit.</>}</span>{submitted ? <Button variant="outline" onClick={() => toast.info('A correction request will be routed to the Office Admin.')}>Request correction</Button> : <Button className="primary-action" disabled={marked < classRoster.length} onClick={() => { setSubmitted(true); toast.success('Morning register submitted and closed.') }}><Check data-icon="inline-start" />Submit register</Button>}</div>
-      </CardContent></Card></div><aside className="register-side"><Card className="register-tips"><CardHeader><CardTitle>Before you submit</CardTitle></CardHeader><CardContent><div className="tip-row"><Check /><span><strong>Entrance scan is just a reference</strong><small>Bus arrival doesn’t automatically mark classroom attendance.</small></span></div><div className="tip-row"><Clock3 /><span><strong>Register closes at 09:30</strong><small>After closing, changes need Office Admin approval.</small></span></div><div className="tip-row"><ShieldCheck /><span><strong>Every student needs a status</strong><small>Present, absent, late, excused or sick.</small></span></div></CardContent></Card><Card className="absentee-card"><CardContent><div className="absentee-top"><span className="section-icon coral"><UserRoundCheck /></span><Badge variant="secondary">Follow up</Badge></div><strong>{absent} students absent</strong><p>Notify guardians after the register is submitted.</p><Button variant="outline" size="sm" disabled={!submitted || absent === 0} onClick={() => toast.success('Guardian notifications queued for delivery.')}>Notify guardians</Button></CardContent></Card><div className="workflow-fact"><CircleHelp /><span><strong>Need help?</strong><small>Ask the Office Admin or open the teacher’s attendance guide.</small></span></div></aside></div>
+  const [editOpen, setEditOpen] = useState(false)
+  const [addExistingOpen, setAddExistingOpen] = useState(false)
+  const [correctionOpen, setCorrectionOpen] = useState(false)
+  const [reopenOpen, setReopenOpen] = useState(false)
+  const [notifyOpen, setNotifyOpen] = useState(false)
+
+  // New register form state
+  const [newClassName, setNewClassName] = useState('Standard 6A')
+  const [newClassCode, setNewClassCode] = useState('6A')
+  const [newTeacher, setNewTeacher] = useState('Rehema Mollel')
+  const [newBranch, setNewBranch] = useState(activeBranch === 'All campuses' ? 'Main Campus' : activeBranch)
+  const [newDate, setNewDate] = useState(TODAY_ISO)
+  const [newSessionLabel, setNewSessionLabel] = useState('Morning register')
+  const [newCloseTime, setNewCloseTime] = useState('09:30')
+  const [newSelectedStudentIds, setNewSelectedStudentIds] = useState<string[]>(() => students.slice(0, 4).map((s) => s.id))
+
+  // Edit session form state
+  const [editClassName, setEditClassName] = useState('')
+  const [editClassCode, setEditClassCode] = useState('')
+  const [editTeacher, setEditTeacher] = useState('')
+  const [editSessionLabel, setEditSessionLabel] = useState('')
+  const [editCloseTime, setEditCloseTime] = useState('')
+
+  // Add existing student to register
+  const [pickStudentId, setPickStudentId] = useState('')
+
+  // Request correction form
+  const [corStudentId, setCorStudentId] = useState('')
+  const [corStatus, setCorStatus] = useState<ClassAttendanceStatus>('Present')
+  const [corReason, setCorReason] = useState('')
+
+  // Reopen reason
+  const [reopenReason, setReopenReason] = useState('')
+
+  // Guardian notify form
+  const [notifyChannel, setNotifyChannel] = useState<NotificationChannel>('SMS')
+  const [notifyNote, setNotifyNote] = useState('')
+
+  const activeSession = classRegisters.find((r) => r.id === selectedSessionId) ?? classRegisters[0]
+
+  const sessionStudents = useMemo(() => {
+    if (!activeSession) return []
+    return activeSession.studentIds
+      .map((id) => students.find((s) => s.id === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s))
+  }, [activeSession, students])
+
+  const statuses = activeSession?.entries ?? {}
+  const submitted = activeSession?.submitted ?? false
+
+  const marked = useMemo(
+    () => sessionStudents.filter((s) => Boolean(statuses[s.id])).length,
+    [sessionStudents, statuses],
+  )
+  const presentCount = useMemo(
+    () => sessionStudents.filter((s) => statuses[s.id] === 'Present').length,
+    [sessionStudents, statuses],
+  )
+  const absentStudents = useMemo(
+    () => sessionStudents.filter((s) => statuses[s.id] === 'Absent' || statuses[s.id] === 'Sick'),
+    [sessionStudents, statuses],
+  )
+  const absentCount = absentStudents.length
+
+  const visibleStudents = sessionStudents.filter(
+    (student) =>
+      filter === 'All students' ||
+      (filter === 'Unmarked'
+        ? !statuses[student.id]
+        : statuses[student.id] === 'Absent' || statuses[student.id] === 'Sick'),
+  )
+
+  const unassignedStudents = useMemo(() => {
+    if (!activeSession) return []
+    return students.filter((s) => !activeSession.studentIds.includes(s.id))
+  }, [students, activeSession])
+
+  const sessionCorrections = useMemo(
+    () => classCorrections.filter((c) => c.sessionId === activeSession?.id),
+    [classCorrections, activeSession?.id],
+  )
+
+  const teacherOptions = useMemo(() => {
+    const names = staffMembers
+      .filter((m) => m.role === 'Teacher' || m.role === 'School director' || m.role === 'Transport manager')
+      .map((m) => m.fullName)
+    return Array.from(new Set([...names, 'Rehema Mollel', 'Anna Mwakalinga']))
+  }, [staffMembers])
+
+  const canManageAdmin = ['School director', 'Transport manager', 'HR manager', 'Teacher'].includes(activeRole)
+
+  const getBusArrivalLabel = (studentId: string) => {
+    const arrival = attendanceEvents.find(
+      (e) =>
+        e.studentId === studentId &&
+        e.eventDate === (activeSession?.date ?? TODAY_ISO) &&
+        e.eventType === 'Arrival at school' &&
+        e.evidenceState !== 'Missing evidence',
+    )
+    if (arrival) return `Arrived ${arrival.timestamp}`
+    const boarded = attendanceEvents.find(
+      (e) =>
+        e.studentId === studentId &&
+        e.eventDate === (activeSession?.date ?? TODAY_ISO) &&
+        e.eventType === 'Morning boarding' &&
+        e.evidenceState !== 'Missing evidence',
+    )
+    if (boarded) return `Boarded ${boarded.timestamp}`
+    return 'Missing scan'
+  }
+
+  const mark = (studentId: string, status: ClassAttendanceStatus) => {
+    if (!activeSession) return
+    if (submitted) {
+      toast.info('This register is closed. Request a correction or reopen the register to make a change.')
+      return
+    }
+    markClassStudent(activeSession.id, studentId, status)
+  }
+
+  const openEditSession = () => {
+    if (!activeSession) return
+    setEditClassName(activeSession.className)
+    setEditClassCode(activeSession.classCode)
+    setEditTeacher(activeSession.teacherName)
+    setEditSessionLabel(activeSession.sessionLabel)
+    setEditCloseTime(activeSession.closeTime)
+    setEditOpen(true)
+  }
+
+  const handleCreateRegister = () => {
+    if (!newClassName.trim() || !newClassCode.trim()) {
+      toast.error('Enter class name and short code.')
+      return
+    }
+    if (newSelectedStudentIds.length === 0) {
+      toast.error('Select at least one student for this class register.')
+      return
+    }
+    const created = createClassRegister({
+      className: newClassName.trim(),
+      classCode: newClassCode.trim().toUpperCase(),
+      branch: newBranch,
+      teacherName: newTeacher.trim() || 'Rehema Mollel',
+      date: newDate || TODAY_ISO,
+      sessionLabel: newSessionLabel,
+      closeTime: newCloseTime || '09:30',
+      studentIds: newSelectedStudentIds,
+    })
+    setSelectedSessionId(created.id)
+    setCreateOpen(false)
+    toast.success(`Created ${created.className} (${created.sessionLabel}) with ${created.studentIds.length} students.`)
+  }
+
+  const handleSaveEdit = () => {
+    if (!activeSession) return
+    updateClassRegisterMeta(activeSession.id, {
+      className: editClassName.trim() || activeSession.className,
+      classCode: (editClassCode.trim() || activeSession.classCode).toUpperCase(),
+      teacherName: editTeacher.trim() || activeSession.teacherName,
+      sessionLabel: editSessionLabel.trim() || activeSession.sessionLabel,
+      closeTime: editCloseTime || activeSession.closeTime,
+    })
+    setEditOpen(false)
+    toast.success('Class register session details updated.')
+  }
+
+  const handleAddExistingStudent = () => {
+    if (!activeSession || !pickStudentId) return
+    addStudentToClassRegister(activeSession.id, pickStudentId)
+    setAddExistingOpen(false)
+    setPickStudentId('')
+    toast.success('Student added to class register.')
+  }
+
+  const handleRequestCorrection = () => {
+    if (!activeSession || !corStudentId || !corReason.trim()) {
+      toast.error('Select a student and enter a reason for the correction.')
+      return
+    }
+    requestClassCorrection({
+      sessionId: activeSession.id,
+      studentId: corStudentId,
+      requestedStatus: corStatus,
+      reason: corReason.trim(),
+    })
+    setCorrectionOpen(false)
+    setCorReason('')
+    toast.success('Correction request submitted for Office Admin / Director approval.')
+  }
+
+  const handleReopenRegister = () => {
+    if (!activeSession || !reopenReason.trim()) {
+      toast.error('Provide a reason to reopen a submitted register.')
+      return
+    }
+    reopenClassRegister(activeSession.id, reopenReason.trim())
+    setReopenOpen(false)
+    setReopenReason('')
+    toast.success('Class register reopened for editing.')
+  }
+
+  const handleNotifyGuardians = () => {
+    if (!activeSession) return
+    const count = notifyAbsentClassGuardians(activeSession.id, notifyChannel, notifyNote)
+    setNotifyOpen(false)
+    setNotifyNote('')
+    if (count > 0) {
+      toast.success(`Queued ${count} guardian follow-up notification(s) via ${notifyChannel}.`)
+    } else {
+      toast.info('No absent or sick students in this class register.')
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Class Register Management Bar */}
+      <Card className="records-card">
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c7b73]">ACTIVE CLASS SESSION</span>
+            <Select value={activeSession?.id ?? ''} onValueChange={(v) => v && setSelectedSessionId(v)}>
+              <SelectTrigger className="h-8 w-[265px] text-[10px]" aria-label="Select class register">
+                <SelectValue>
+                  {(val: string | null) => {
+                    const r = classRegisters.find((x) => x.id === val)
+                    return r ? `${r.className} · ${r.sessionLabel} (${r.studentIds.length})` : 'Choose class register'
+                  }}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {classRegisters.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.className} · {r.sessionLabel} ({r.submitted ? 'Submitted' : 'Open'})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openEditSession} disabled={!activeSession}>
+              <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit session
+            </Button>
+            {unassignedStudents.length > 0 && !submitted && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-[10px]"
+                onClick={() => {
+                  setPickStudentId(unassignedStudents[0]?.id ?? '')
+                  setAddExistingOpen(true)
+                }}
+              >
+                <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Add existing student
+              </Button>
+            )}
+            {onAddStudent && (
+              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={onAddStudent}>
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Register new student
+              </Button>
+            )}
+            <Button
+              size="sm"
+              className="primary-action h-8 text-[10px]"
+              onClick={() => {
+                setNewSelectedStudentIds(students.slice(0, 5).map((s) => s.id))
+                setCreateOpen(true)
+              }}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> New class register
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="class-register-grid">
+        <div className="register-main">
+          <Card className="register-context">
+            <CardContent>
+              <div className="class-symbol">{activeSession?.classCode ?? '4A'}</div>
+              <div className="class-context-copy">
+                <div className="trip-command-eyebrow">
+                  <span className={submitted ? 'sync-dot sync-wait' : 'sync-dot'} />
+                  {activeSession?.sessionLabel.toUpperCase() ?? 'MORNING REGISTER'} · {submitted ? 'SUBMITTED & CLOSED' : `OPEN UNTIL ${activeSession?.closeTime ?? '09:30'}`}
+                </div>
+                <h2>{activeSession?.className ?? 'Standard 4A'} <span>·</span> {sessionStudents.length} students</h2>
+                <p>Teacher {activeSession?.teacherName ?? 'Rehema Mollel'} · {activeSession?.branch ?? 'Main Campus'} · {activeSession?.date ?? TODAY_ISO}</p>
+              </div>
+              <div className="register-progress">
+                <strong>{marked}<small> / {sessionStudents.length}</small></strong>
+                <span>marked</span>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="register-card">
+            <CardHeader className="register-card-header">
+              <div>
+                <CardTitle>Class register</CardTitle>
+                <p>Mark every student before submitting the session. Bus scan arrival is displayed for reference.</p>
+              </div>
+              <div className="register-summary">
+                <span><i className="legend-green" />Present <strong>{presentCount}</strong></span>
+                <span><i className="legend-orange" />Absent <strong>{absentCount}</strong></span>
+              </div>
+            </CardHeader>
+            <CardContent className="register-table-content">
+              <div className="register-filter-row">
+                <div className="register-filters">
+                  {(['All students', 'Unmarked', 'Absent'] as const).map((item) => (
+                    <button
+                      key={item}
+                      onClick={() => setFilter(item)}
+                      className={filter === item ? 'filter-chip filter-chip-active' : 'filter-chip'}
+                    >
+                      {item}
+                      {item === 'Unmarked' && <span>{sessionStudents.length - marked}</span>}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {submitted && canManageAdmin && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setReopenOpen(true)}
+                    >
+                      <RotateCcw data-icon="inline-start" />Reopen
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={submitted || !activeSession || sessionStudents.length === 0}
+                    onClick={() => activeSession && markAllClassPresent(activeSession.id)}
+                  >
+                    <Check data-icon="inline-start" />Mark all present
+                  </Button>
+                </div>
+              </div>
+              <div className="register-table-heading">
+                <span>Student</span>
+                <span>Bus arrival</span>
+                <span>Attendance</span>
+              </div>
+              {visibleStudents.map((student) => {
+                const arrivalText = getBusArrivalLabel(student.id)
+                return (
+                  <div className={cn('register-student-row', !statuses[student.id] && 'register-unmarked')} key={student.id}>
+                    <div className="register-student">
+                      <span className="student-avatar">{student.fullName.split(' ').map((name) => name[0]).join('').slice(0, 2)}</span>
+                      <span>
+                        <strong>{student.fullName}</strong>
+                        <small>{student.admissionNumber} · {student.routeCode}</small>
+                      </span>
+                    </div>
+                    <span className={cn('arrival-note', arrivalText === 'Missing scan' && 'text-[#a85e3d] font-medium')}>
+                      {arrivalText}
+                    </span>
+                    <div className="attendance-options">
+                      {attendanceStates.map((status) => (
+                        <button
+                          key={status}
+                          disabled={submitted}
+                          className={cn(
+                            'attendance-option',
+                            statuses[student.id] === status && 'option-selected',
+                            statuses[student.id] === status && `option-${status.toLowerCase()}`,
+                          )}
+                          onClick={() => mark(student.id, status)}
+                          aria-pressed={statuses[student.id] === status}
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
+              {visibleStudents.length === 0 && <div className="roster-empty">No students in this filter.</div>}
+              <div className="register-submit-row">
+                <span>
+                  {submitted ? (
+                    <><Check />Submitted {activeSession?.submittedAt ? `(${activeSession.submittedAt})` : ''} · register is read-only</>
+                  ) : marked === sessionStudents.length && sessionStudents.length > 0 ? (
+                    <><ShieldCheck />All students marked. Ready to submit.</>
+                  ) : (
+                    <><CircleHelp />Mark the remaining {Math.max(0, sessionStudents.length - marked)} student(s) to submit.</>
+                  )}
+                </span>
+                {submitted ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setCorStudentId(sessionStudents[0]?.id ?? '')
+                      setCorStatus('Present')
+                      setCorReason('')
+                      setCorrectionOpen(true)
+                    }}
+                  >
+                    Request correction
+                  </Button>
+                ) : (
+                  <Button
+                    className="primary-action"
+                    disabled={!activeSession || sessionStudents.length === 0 || marked < sessionStudents.length}
+                    onClick={() => {
+                      if (!activeSession) return
+                      submitClassRegister(activeSession.id)
+                      toast.success(`${activeSession.className} register submitted and locked.`)
+                    }}
+                  >
+                    <Check data-icon="inline-start" />Submit register
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Correction Requests & Management Approvals */}
+          {sessionCorrections.length > 0 && (
+            <Card className="records-card">
+              <CardHeader className="records-header">
+                <div>
+                  <CardTitle className="text-[12px]">Register correction requests ({sessionCorrections.length})</CardTitle>
+                  <p>Post-submission changes require Office Admin or Director approval and stay in the audit trail.</p>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {sessionCorrections.map((cor) => (
+                  <div key={cor.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[10px]">
+                    <div>
+                      <strong className="text-[#19332e]">
+                        {cor.studentName}: {cor.previousStatus} → {cor.requestedStatus}
+                      </strong>
+                      <div className="text-[9px] text-[#52645e]">Reason: {cor.reason}</div>
+                      <div className="text-[8px] text-[#8a9690]">Requested by {cor.requestedBy} · {cor.createdAt}</div>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {cor.status === 'Pending approval' && canManageAdmin ? (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[9px] text-[#bd5c4d]"
+                            onClick={() => {
+                              resolveClassCorrection(cor.id, false)
+                              toast.info('Correction request rejected.')
+                            }}
+                          >
+                            Reject
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="primary-action h-7 text-[9px]"
+                            onClick={() => {
+                              resolveClassCorrection(cor.id, true)
+                              toast.success(`Approved correction for ${cor.studentName}.`)
+                            }}
+                          >
+                            Approve &amp; apply
+                          </Button>
+                        </>
+                      ) : (
+                        <Badge variant="secondary" className="text-[8px]">{cor.status}</Badge>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <aside className="register-side">
+          <Card className="register-tips">
+            <CardHeader><CardTitle>Before you submit</CardTitle></CardHeader>
+            <CardContent>
+              <div className="tip-row"><Check /><span><strong>Bus scan is separate reference</strong><small>Bus boarding or arrival never replaces classroom register.</small></span></div>
+              <div className="tip-row"><Clock3 /><span><strong>Register closes at {activeSession?.closeTime ?? '09:30'}</strong><small>After closing, changes need Office Admin approval.</small></span></div>
+              <div className="tip-row"><ShieldCheck /><span><strong>Every student needs a status</strong><small>Present, absent, late, excused or sick.</small></span></div>
+            </CardContent>
+          </Card>
+          <Card className="absentee-card">
+            <CardContent>
+              <div className="absentee-top"><span className="section-icon coral"><UserRoundCheck /></span><Badge variant="secondary">Follow up</Badge></div>
+              <strong>{absentCount} student{absentCount === 1 ? '' : 's'} absent / sick</strong>
+              <p>Notify guardians via SMS, WhatsApp or Email directly from the register.</p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={absentCount === 0}
+                onClick={() => setNotifyOpen(true)}
+              >
+                <Bell className="mr-1.5 h-3 w-3" /> Notify guardians
+              </Button>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+
+      {/* Create New Class Register Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Create class register session</DialogTitle>
+            <DialogDescription>
+              Start a new morning or afternoon register linked to enrolled students and campus teachers.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Class name <span>*</span></label>
+              <Input placeholder="e.g. Standard 6A" value={newClassName} onChange={(e) => setNewClassName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Short class code <span>*</span></label>
+              <Input placeholder="e.g. 6A" value={newClassCode} onChange={(e) => setNewClassCode(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Class teacher <span>*</span></label>
+              <select value={newTeacher} onChange={(e) => setNewTeacher(e.target.value)}>
+                {teacherOptions.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <select value={newBranch} onChange={(e) => setNewBranch(e.target.value)}>
+                <option value="Main Campus">Main Campus</option>
+                <option value="Masaki Annex">Masaki Annex</option>
+              </select>
+            </div>
+            <div className="record-form-field">
+              <label>Session date</label>
+              <Input type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Session type &amp; closing time</label>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={newSessionLabel} onChange={(e) => setNewSessionLabel(e.target.value)}>
+                  <option value="Morning register">Morning register</option>
+                  <option value="Afternoon register">Afternoon register</option>
+                </select>
+                <Input type="time" value={newCloseTime} onChange={(e) => setNewCloseTime(e.target.value)} />
+              </div>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <div className="mb-1 flex items-center justify-between">
+                <label>Include students ({newSelectedStudentIds.length} selected) <span>*</span></label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setNewSelectedStudentIds(
+                      newSelectedStudentIds.length === students.length ? [] : students.map((s) => s.id),
+                    )
+                  }
+                  className="text-[10px] font-semibold text-[#176f5f] hover:underline"
+                >
+                  {newSelectedStudentIds.length === students.length ? 'Clear all' : 'Select all students'}
+                </button>
+              </div>
+              <div className="grid max-h-[180px] grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-2.5 sm:grid-cols-2">
+                {students.map((stu) => {
+                  const checked = newSelectedStudentIds.includes(stu.id)
+                  return (
+                    <label
+                      key={stu.id}
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-[#e6ece8] bg-white px-2.5 py-1.5 text-[10px] text-[#19332e]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          setNewSelectedStudentIds((prev) =>
+                            e.target.checked ? [...prev, stu.id] : prev.filter((id) => id !== stu.id),
+                          )
+                        }}
+                        className="h-3.5 w-3.5 accent-[#176f5f]"
+                      />
+                      <span className="truncate">
+                        <strong>{stu.fullName}</strong> · {stu.className}
+                      </span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleCreateRegister}>Create class register</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Class Register Session Dialog */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit class register details</DialogTitle>
+            <DialogDescription>Update class title, assigned teacher or register closing deadline.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Class name</label>
+              <Input value={editClassName} onChange={(e) => setEditClassName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Class code</label>
+              <Input value={editClassCode} onChange={(e) => setEditClassCode(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Assigned teacher</label>
+              <select value={editTeacher} onChange={(e) => setEditTeacher(e.target.value)}>
+                {teacherOptions.map((t) => (
+                  <option key={t} value={t}>{t}</option>
+                ))}
+              </select>
+            </div>
+            <div className="record-form-field">
+              <label>Session label</label>
+              <select value={editSessionLabel} onChange={(e) => setEditSessionLabel(e.target.value)}>
+                <option value="Morning register">Morning register</option>
+                <option value="Afternoon register">Afternoon register</option>
+              </select>
+            </div>
+            <div className="record-form-field">
+              <label>Closing time</label>
+              <Input type="time" value={editCloseTime} onChange={(e) => setEditCloseTime(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveEdit}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Existing Enrolled Student to Register Dialog */}
+      <Dialog open={addExistingOpen} onOpenChange={setAddExistingOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Add enrolled student to {activeSession?.className}</DialogTitle>
+            <DialogDescription>Link an existing Go Drop student to this class register session.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field record-form-field-wide">
+              <label>Select student <span>*</span></label>
+              <select value={pickStudentId} onChange={(e) => setPickStudentId(e.target.value)}>
+                {unassignedStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName} ({s.admissionNumber} · {s.className} · {s.routeCode})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddExistingOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleAddExistingStudent}>Add to register</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Request Correction Form Dialog */}
+      <Dialog open={correctionOpen} onOpenChange={setCorrectionOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Request register correction · {activeSession?.className}</DialogTitle>
+            <DialogDescription>
+              Submitted registers are locked. Corrections create an approval request for Office Admin / School Director.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Student <span>*</span></label>
+              <select value={corStudentId} onChange={(e) => setCorStudentId(e.target.value)}>
+                {sessionStudents.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName} (Current: {statuses[s.id] ?? 'Unmarked'})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="record-form-field">
+              <label>Requested status <span>*</span></label>
+              <select value={corStatus} onChange={(e) => setCorStatus(e.target.value as ClassAttendanceStatus)}>
+                {attendanceStates.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Reason for correction <span>*</span></label>
+              <textarea
+                rows={3}
+                placeholder="e.g. Student arrived late with parent note after morning assembly."
+                value={corReason}
+                onChange={(e) => setCorReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCorrectionOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleRequestCorrection}>Submit correction request</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reopen Register Dialog */}
+      <Dialog open={reopenOpen} onOpenChange={setReopenOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Reopen {activeSession?.className} register</DialogTitle>
+            <DialogDescription>Reopening a submitted register is logged in the governance audit trail.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field record-form-field-wide">
+              <label>Authorisation reason <span>*</span></label>
+              <textarea
+                rows={3}
+                placeholder="e.g. Late bus arrival batch update authorised by Office Admin"
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setReopenOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleReopenRegister}>Reopen register</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Notify Guardians Form Dialog */}
+      <Dialog open={notifyOpen} onOpenChange={setNotifyOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Notify absent guardians · {activeSession?.className}</DialogTitle>
+            <DialogDescription>
+              Send follow-up alerts to guardians of students marked Absent or Sick in this register.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field record-form-field-wide">
+              <label>Recipients ({absentStudents.length})</label>
+              <div className="space-y-1 rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-2.5 text-[10px]">
+                {absentStudents.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-2">
+                    <span><strong>{s.fullName}</strong> ({statuses[s.id]}) → {s.guardianName}</span>
+                    <span className="text-[#76857f]">{s.guardianPhone}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="record-form-field">
+              <label>Notification channel</label>
+              <select value={notifyChannel} onChange={(e) => setNotifyChannel(e.target.value as NotificationChannel)}>
+                <option value="SMS">SMS</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Email">Email</option>
+                <option value="Push">Push</option>
+              </select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Custom guardian message (optional)</label>
+              <textarea
+                rows={3}
+                placeholder="Leave blank to send standard absence confirmation message, or type a custom note."
+                value={notifyNote}
+                onChange={(e) => setNotifyNote(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setNotifyOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleNotifyGuardians}>Send {absentStudents.length} alert(s)</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
 }
