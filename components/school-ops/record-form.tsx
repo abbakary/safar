@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import { readUploadedFile, type UploadedFilePayload } from '@/components/school-ops/document-preview'
 import { SupplierPicker } from '@/components/school-ops/supplier-picker'
 import { Input } from '@/components/ui/input'
 import { TODAY_ISO } from '@/lib/school-ops/seed-data'
@@ -75,7 +76,7 @@ const INSPECTION_ITEMS = [
   'Oil and coolant',
 ]
 
-const FORM_META: Record<string, { title: string; description: string }> = {
+const FORM_META_CREATE: Record<string, { title: string; description: string }> = {
   Students: {
     title: 'Add student to transport roster',
     description: 'Link student identity, class, route, assigned bus and guardian notification channel.',
@@ -114,17 +115,67 @@ const FORM_META: Record<string, { title: string; description: string }> = {
   },
 }
 
-export function getRecordFormSpec(page: string) {
-  return FORM_META[page]
+const FORM_META_EDIT: Record<string, { title: string; description: string }> = {
+  Students: {
+    title: 'Edit student record',
+    description: 'Update student identity, route, assigned bus, guardian contact or enrolment status.',
+  },
+  Attendance: {
+    title: 'Log linked evidence correction',
+    description: 'Original scan/manual evidence stays preserved in the audit trail while appending an authorised correction.',
+  },
+  Staff: {
+    title: 'Edit staff profile & role',
+    description: 'Update employee details, campus branch, system role or employment status.',
+  },
+  'Trips & routes': {
+    title: 'Edit trip & route assignment',
+    description: 'Update schedule, assigned vehicle, driver, status or actual departure/arrival times.',
+  },
+  Inspections: {
+    title: 'Edit vehicle inspection record',
+    description: 'Update inspection metadata, passed checklist count, overall result or defect notes.',
+  },
+  Repairs: {
+    title: 'Edit repair job',
+    description: 'Update priority, workshop, cost estimates, job status or safety defect notes.',
+  },
+  Inventory: {
+    title: 'Edit workshop inventory item',
+    description: 'Adjust stock quantity, minimum threshold, unit cost, SKU or supplier details.',
+  },
+  Suppliers: {
+    title: 'Edit supplier profile',
+    description: 'Update supplier contact, tax numbers, payment terms or operational status.',
+  },
+  'Fuel & costs': {
+    title: 'Edit fuel or operating expense',
+    description: 'Update amount, fuel litres, odometer, vendor, receipt reference or approval status.',
+  },
 }
 
-export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: FormData) => void }) {
+export function getRecordFormSpec(page: string, isEdit = false) {
+  return isEdit ? (FORM_META_EDIT[page] ?? FORM_META_CREATE[page]) : FORM_META_CREATE[page]
+}
+
+export function RecordForm({
+  page,
+  onSubmit,
+  initialValues,
+  isEdit = false,
+}: {
+  page: string
+  onSubmit: (data: FormData) => void
+  initialValues?: Record<string, string | number | undefined>
+  isEdit?: boolean
+}) {
   const {
     vehicles,
     drivers,
     routes,
     students,
     trips,
+    guardians,
     staffMembers,
     repairs,
     inventory,
@@ -132,7 +183,7 @@ export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: 
     getDriverEligibility,
   } = useSchoolOps()
 
-  const [selectedFileNames, setSelectedFileNames] = useState<Record<string, string>>({})
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, UploadedFilePayload | null>>({})
 
   const spec = useMemo<RecordFormSpec | null>(() => {
     const vehicleOptions: FieldOption[] = vehicles.map((v) => ({
@@ -155,173 +206,244 @@ export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: 
       value: t.id,
       label: `${t.name} (${t.date} · ${t.status})`,
     }))
+    const guardianOptions: FieldOption[] = guardians.map((g) => ({
+      value: g.id,
+      label: `${g.fullName} (${g.accountCode})`,
+    }))
     const defaultBranch = activeBranch === 'All campuses' ? 'Main Campus' : activeBranch
+
+    const init = (key: string, fallback?: string) => {
+      const v = initialValues?.[key]
+      return v !== undefined && v !== null && String(v) !== '' ? String(v) : fallback
+    }
 
     switch (page) {
       case 'Students':
         return {
-          ...FORM_META.Students,
+          ...(isEdit ? FORM_META_EDIT.Students : FORM_META_CREATE.Students),
           fields: [
-            req('student', 'Student full name', 'text', { placeholder: 'e.g. Halima Bakari' }),
-            req('studentId', 'Admission number', 'text', { defaultValue: `GD-2026-0${students.length + 315}` }),
-            req('class', 'Class / stream', 'text', { placeholder: 'Standard 4A' }),
-            opt('academicYear', 'Academic year', 'text', { defaultValue: '2026' }),
-            req('branch', 'Campus / branch', 'select', { defaultValue: defaultBranch, options: options('Main Campus', 'Masaki Annex') }),
-            req('route', 'Assigned route', 'select', { defaultValue: routes[0]?.code ?? 'R-04', options: routeOptions }),
-            req('boardingPoint', 'Boarding stop', 'text', { placeholder: 'e.g. Mbezi Mwisho' }),
-            req('bus', 'Assigned bus', 'select', { defaultValue: vehicles[0]?.id ?? '', options: vehicleOptions }),
+            req('student', 'Student full name', 'text', { placeholder: 'e.g. Halima Bakari', defaultValue: init('student') }),
+            req('studentId', 'Admission number', 'text', { defaultValue: init('studentId', `GD-2026-0${students.length + 315}`) }),
+            req('class', 'Class / stream', 'text', { placeholder: 'Standard 4A', defaultValue: init('class') }),
+            opt('academicYear', 'Academic year', 'text', { defaultValue: init('academicYear', '2026') }),
+            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options('Main Campus', 'Masaki Annex') }),
+            req('route', 'Assigned route', 'select', { defaultValue: init('route', routes[0]?.code ?? 'R-04'), options: routeOptions }),
+            req('boardingPoint', 'Boarding stop', 'text', { placeholder: 'e.g. Mbezi Mwisho', defaultValue: init('boardingPoint') }),
+            req('bus', 'Assigned bus', 'select', { defaultValue: init('bus', vehicles[0]?.id ?? ''), options: vehicleOptions }),
             req('parentId', 'Parent portal link', 'select', {
-              defaultValue: 'par-001',
-              options: [
-                { value: 'par-001', label: 'Hassan Abdallah (par-001)' },
-                { value: 'par-002', label: 'Grace Mwakalinga (par-002)' },
-                { value: 'par-003', label: 'Charles Lyimo (par-003)' },
-                { value: 'par-004', label: 'Juma Mwambene (par-004)' },
-              ],
+              defaultValue: init('parentId', guardians[0]?.id ?? 'par-001'),
+              options: guardianOptions.length ? guardianOptions : [{ value: 'par-001', label: 'Hassan Abdallah (par-001)' }],
             }),
-            req('guardian', 'Primary guardian name', 'text', { placeholder: 'e.g. Hassan Abdallah' }),
-            req('relationship', 'Relationship', 'select', { defaultValue: 'Parent', options: options('Parent', 'Guardian', 'Relative', 'Other') }),
-            req('guardianPhone', 'Guardian phone', 'tel', { placeholder: '+255 7XX XXX XXX' }),
-            opt('guardianEmail', 'Guardian email', 'email', { placeholder: 'parent@example.com' }),
-            req('notificationPreference', 'Preferred alert channel', 'select', { defaultValue: 'SMS', options: options('SMS', 'WhatsApp', 'Email', 'Push') }),
-            req('status', 'Enrolment status', 'select', { defaultValue: 'Active', options: options('Active', 'Pending', 'Inactive') }),
+            req('guardian', 'Primary guardian name', 'text', { placeholder: 'e.g. Hassan Abdallah', defaultValue: init('guardian') }),
+            req('relationship', 'Relationship', 'select', { defaultValue: init('relationship', 'Parent'), options: options('Parent', 'Guardian', 'Relative', 'Other') }),
+            req('guardianPhone', 'Guardian phone', 'tel', { placeholder: '+255 7XX XXX XXX', defaultValue: init('guardianPhone') }),
+            opt('guardianEmail', 'Guardian email', 'email', { placeholder: 'parent@example.com', defaultValue: init('guardianEmail') }),
+            req('notificationPreference', 'Preferred alert channel', 'select', { defaultValue: init('notificationPreference', 'SMS'), options: options('SMS', 'WhatsApp', 'Email', 'Push') }),
+            req('status', 'Enrolment status', 'select', { defaultValue: init('status', 'Active'), options: options('Active', 'Draft', 'Pending', 'Inactive') }),
           ],
         }
       case 'Attendance':
+        if (isEdit) {
+          return {
+            ...FORM_META_EDIT.Attendance,
+            fields: [
+              req('correctedState', 'Corrected evidence state', 'select', {
+                defaultValue: init('correctedState', 'Verified'),
+                options: options('Verified', 'Manual entry', 'Missing evidence', 'Excused absence'),
+              }),
+              req('correctedTime', 'Corrected event time', 'time', { defaultValue: init('correctedTime', '07:15') }),
+              req('reason', 'Authorised correction reason', 'textarea', {
+                wide: true,
+                defaultValue: init('reason', ''),
+                placeholder: 'Explain why this linked audit correction is being recorded…',
+              }),
+            ],
+          }
+        }
         return {
-          ...FORM_META.Attendance,
+          ...FORM_META_CREATE.Attendance,
           fields: [
-            req('studentId', 'Student', 'select', { defaultValue: students[0]?.id ?? '', options: studentOptions }),
-            req('tripId', 'Scheduled trip', 'select', { defaultValue: trips[0]?.id ?? '', options: tripOptions }),
+            req('studentId', 'Student', 'select', { defaultValue: init('studentId', students[0]?.id ?? ''), options: studentOptions }),
+            req('tripId', 'Scheduled trip', 'select', { defaultValue: init('tripId', trips[0]?.id ?? ''), options: tripOptions }),
             req('eventType', 'Transport stage', 'select', {
-              defaultValue: 'Morning boarding',
+              defaultValue: init('eventType', 'Morning boarding'),
               options: options('Morning boarding', 'Arrival at school', 'Afternoon boarding', 'Arrival at home stop'),
             }),
-            req('method', 'Verification method', 'select', { defaultValue: 'QR scan', options: options('QR scan', 'Manual list') }),
-            req('recorderName', 'Recorded by', 'text', { defaultValue: 'Rehema Peter' }),
+            req('method', 'Verification method', 'select', { defaultValue: init('method', 'QR scan'), options: options('QR scan', 'Manual list') }),
+            req('recorderName', 'Recorded by', 'text', { defaultValue: init('recorderName', 'Rehema Peter') }),
             opt('manualReason', 'Manual fallback reason (required for Manual list)', 'textarea', {
               wide: true,
+              defaultValue: init('manualReason'),
               placeholder: 'Explain why QR scan could not be used (e.g. badge left at home, scanner glare)',
             }),
           ],
         }
       case 'Staff':
         return {
-          ...FORM_META.Staff,
+          ...(isEdit ? FORM_META_EDIT.Staff : FORM_META_CREATE.Staff),
           fields: [
-            req('staff', 'Full name', 'text', { placeholder: 'e.g. Musa Abdallah' }),
-            req('staffId', 'Staff / employee number', 'text', { defaultValue: `STF-0${staffMembers.length + 1}` }),
-            req('phone', 'Phone number', 'tel', { placeholder: '+255 7XX XXX XXX' }),
-            req('email', 'Work email', 'email', { placeholder: 'name@mwangaza.ac.tz' }),
-            req('branch', 'Campus / branch', 'select', { defaultValue: defaultBranch, options: options('Main Campus', 'Masaki Annex') }),
+            req('staff', 'Full name', 'text', { placeholder: 'e.g. Musa Abdallah', defaultValue: init('staff') }),
+            req('staffId', 'Staff / employee number', 'text', { defaultValue: init('staffId', `STF-0${staffMembers.length + 1}`) }),
+            req('phone', 'Phone number', 'tel', { placeholder: '+255 7XX XXX XXX', defaultValue: init('phone') }),
+            req('email', 'Work email', 'email', { placeholder: 'name@mwangaza.ac.tz', defaultValue: init('email') }),
+            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options('Main Campus', 'Masaki Annex') }),
             req('department', 'Department', 'select', {
-              defaultValue: 'Transport',
+              defaultValue: init('department', 'Transport'),
               options: options('Transport', 'Teaching', 'Leadership', 'Finance', 'Workshop', 'Human Resources', 'Administration'),
             }),
-            req('role', 'System role', 'select', { defaultValue: 'Driver', options: ALL_ROLES.map((r) => ({ label: r, value: r })) }),
-            req('status', 'Employment status', 'select', { defaultValue: 'Active', options: options('Active', 'On leave', 'Suspended', 'Invited') }),
-            opt('licenceNumber', 'Driving licence number (if Driver)', 'text', { placeholder: 'DL-TZ-...' }),
-            opt('licenceClass', 'Licence class (if Driver)', 'text', { placeholder: 'C1 · PSV' }),
-            opt('licenceExpiry', 'Licence expiry date (if Driver)', 'date'),
+            req('role', 'System role', 'select', { defaultValue: init('role', 'Driver'), options: ALL_ROLES.map((r) => ({ label: r, value: r })) }),
+            req('status', 'Employment status', 'select', { defaultValue: init('status', 'Active'), options: options('Active', 'On leave', 'Suspended', 'Invited') }),
+            ...(!isEdit
+              ? [
+                  opt('licenceNumber', 'Driving licence number (if Driver)', 'text', { placeholder: 'DL-TZ-...' }),
+                  opt('licenceClass', 'Licence class (if Driver)', 'text', { placeholder: 'C1 · PSV' }),
+                  opt('licenceExpiry', 'Licence expiry date (if Driver)', 'date'),
+                ]
+              : []),
           ],
         }
       case 'Trips & routes':
         return {
-          ...FORM_META['Trips & routes'],
+          ...(isEdit ? FORM_META_EDIT['Trips & routes'] : FORM_META_CREATE['Trips & routes']),
           fields: [
-            req('trip', 'Trip name', 'text', { placeholder: 'e.g. Morning pickup · R-04' }),
-            req('routeCode', 'Route', 'select', { defaultValue: routes[0]?.code ?? 'R-04', options: routeOptions }),
-            req('direction', 'Trip direction', 'select', { defaultValue: 'Morning pickup', options: options('Morning pickup', 'Afternoon return') }),
-            req('serviceDate', 'Service date', 'date', { defaultValue: TODAY_ISO }),
-            req('departure', 'Planned departure', 'time', { defaultValue: '06:30' }),
-            req('vehicleId', 'Assigned vehicle', 'select', { defaultValue: vehicles[0]?.id ?? '', options: vehicleOptions }),
-            req('driverId', 'Assigned driver', 'select', { defaultValue: drivers[0]?.id ?? '', options: driverOptions }),
-            opt('attendant', 'Bus attendant', 'text', { defaultValue: 'Rehema Peter' }),
-            req('studentCount', 'Expected students', 'number', { defaultValue: '24', min: '0', step: '1' }),
-            opt('distanceKm', 'Estimated distance (km)', 'number', { defaultValue: '18', min: '1', step: '1' }),
+            req('trip', 'Trip name', 'text', { placeholder: 'e.g. Morning pickup · R-04', defaultValue: init('trip') }),
+            req('routeCode', 'Route', 'select', { defaultValue: init('routeCode', routes[0]?.code ?? 'R-04'), options: routeOptions }),
+            req('direction', 'Trip direction', 'select', { defaultValue: init('direction', 'Morning pickup'), options: options('Morning pickup', 'Afternoon return') }),
+            req('serviceDate', 'Service date', 'date', { defaultValue: init('serviceDate', TODAY_ISO) }),
+            req('departure', 'Planned departure', 'time', { defaultValue: init('departure', '06:30') }),
+            req('vehicleId', 'Assigned vehicle', 'select', { defaultValue: init('vehicleId', vehicles[0]?.id ?? ''), options: vehicleOptions }),
+            req('driverId', 'Assigned driver', 'select', { defaultValue: init('driverId', drivers[0]?.id ?? ''), options: driverOptions }),
+            opt('attendant', 'Bus attendant', 'text', { defaultValue: init('attendant', 'Rehema Peter') }),
+            req('studentCount', 'Expected students', 'number', { defaultValue: init('studentCount', '24'), min: '0', step: '1' }),
+            opt('distanceKm', 'Estimated distance (km)', 'number', { defaultValue: init('distanceKm', '18'), min: '1', step: '1' }),
+            ...(isEdit
+              ? [
+                  req('status', 'Trip status', 'select', {
+                    defaultValue: init('status', 'Scheduled'),
+                    options: options('Scheduled', 'In Progress', 'Completed', 'Cancelled'),
+                  }),
+                  opt('actualStart', 'Actual departure time', 'time', { defaultValue: init('actualStart') }),
+                  opt('actualArrival', 'Actual arrival time', 'time', { defaultValue: init('actualArrival') }),
+                ]
+              : []),
           ],
         }
       case 'Inspections':
         return {
-          ...FORM_META.Inspections,
+          ...(isEdit ? FORM_META_EDIT.Inspections : FORM_META_CREATE.Inspections),
           fields: [
-            req('vehicleId', 'Vehicle', 'select', { defaultValue: vehicles[0]?.id ?? '', options: vehicleOptions }),
-            req('inspector', 'Inspector / driver name', 'text', { defaultValue: drivers[0]?.fullName ?? 'Joseph Mushi' }),
-            req('date', 'Inspection date', 'date', { defaultValue: TODAY_ISO }),
-            req('time', 'Inspection time', 'time', { defaultValue: '06:00' }),
-            req('mileage', 'Current odometer (km)', 'number', { defaultValue: String(vehicles[0]?.odometerKm ?? 48220), min: '0', step: '1' }),
-            ...INSPECTION_ITEMS.map((item) =>
-              req(item.toLowerCase().replaceAll(' ', '_'), item, 'select', {
-                defaultValue: 'Good',
-                options: options('Good', 'Defect'),
-              }),
-            ),
-            req('result', 'Overall inspection result', 'select', { defaultValue: 'Good', options: options('Good', 'Defect', 'Restricted') }),
+            req('vehicleId', 'Vehicle', 'select', { defaultValue: init('vehicleId', vehicles[0]?.id ?? ''), options: vehicleOptions }),
+            req('inspector', 'Inspector / driver name', 'text', { defaultValue: init('inspector', drivers[0]?.fullName ?? 'Joseph Mushi') }),
+            req('date', 'Inspection date', 'date', { defaultValue: init('date', TODAY_ISO) }),
+            req('time', 'Inspection time', 'time', { defaultValue: init('time', '06:00') }),
+            req('mileage', 'Current odometer (km)', 'number', { defaultValue: init('mileage', String(vehicles[0]?.odometerKm ?? 48220)), min: '0', step: '1' }),
+            ...(isEdit
+              ? [
+                  req('passedItems', 'Checklist items passed (out of 10)', 'number', { defaultValue: init('passedItems', '10'), min: '0', step: '1' }),
+                ]
+              : INSPECTION_ITEMS.map((item) =>
+                  req(item.toLowerCase().replaceAll(' ', '_'), item, 'select', {
+                    defaultValue: 'Good',
+                    options: options('Good', 'Defect'),
+                  }),
+                )),
+            req('result', 'Overall inspection result', 'select', { defaultValue: init('result', 'Good'), options: options('Good', 'Defect', 'Restricted') }),
             opt('evidenceFile', 'Inspection sheet / defect photo', 'file', { accept: '.pdf,.jpg,.jpeg,.png', wide: true }),
-            opt('defectNotes', 'Defect notes / corrective action', 'textarea', { wide: true, placeholder: 'Detail any defects found during pre-trip inspection' }),
+            opt('defectNotes', 'Defect notes / corrective action', 'textarea', { wide: true, defaultValue: init('defectNotes'), placeholder: 'Detail any defects found during pre-trip inspection' }),
           ],
         }
       case 'Repairs':
         return {
-          ...FORM_META.Repairs,
+          ...(isEdit ? FORM_META_EDIT.Repairs : FORM_META_CREATE.Repairs),
           fields: [
-            req('job', 'Repair job code', 'text', { defaultValue: `RJ-2026-0${43 + repairs.length}` }),
-            req('vehicleId', 'Vehicle', 'select', { defaultValue: vehicles[0]?.id ?? '', options: vehicleOptions }),
-            req('date', 'Date reported', 'date', { defaultValue: TODAY_ISO }),
-            req('priority', 'Severity / priority', 'select', { defaultValue: 'Normal', options: options('Low', 'Normal', 'High', 'Critical') }),
-            req('supplier', 'Workshop / repair supplier', 'supplier', { wide: true, supplierCategory: 'Workshop & repairs' }),
-            req('estimatedCost', 'Estimated cost (TZS)', 'number', { min: '0', step: '1', placeholder: '250000' }),
-            opt('actualCost', 'Actual cost (TZS)', 'number', { defaultValue: '0', min: '0', step: '1' }),
-            req('status', 'Job status', 'select', { defaultValue: 'Reported', options: options('Reported', 'Approved', 'In progress', 'Done', 'Cleared') }),
-            req('issue', 'Problem description & safety impact', 'textarea', { wide: true, placeholder: 'Describe mechanical defect, parts needed or safety restriction' }),
+            req('job', 'Repair job code', 'text', { defaultValue: init('job', `RJ-2026-0${43 + repairs.length}`) }),
+            req('vehicleId', 'Vehicle', 'select', { defaultValue: init('vehicleId', vehicles[0]?.id ?? ''), options: vehicleOptions }),
+            req('date', 'Date reported', 'date', { defaultValue: init('date', TODAY_ISO) }),
+            req('priority', 'Severity / priority', 'select', { defaultValue: init('priority', 'Normal'), options: options('Low', 'Normal', 'High', 'Critical') }),
+            req('supplier', 'Workshop / repair supplier', 'supplier', { wide: true, supplierCategory: 'Workshop & repairs', defaultValue: init('supplierId') }),
+            req('estimatedCost', 'Estimated cost (TZS)', 'number', { min: '0', step: '1', placeholder: '250000', defaultValue: init('estimatedCost') }),
+            opt('actualCost', 'Actual cost (TZS)', 'number', { defaultValue: init('actualCost', '0'), min: '0', step: '1' }),
+            req('status', 'Job status', 'select', { defaultValue: init('status', 'Reported'), options: options('Reported', 'Approved', 'In progress', 'Done', 'Cleared') }),
+            req('issue', 'Problem description & safety impact', 'textarea', { wide: true, defaultValue: init('issue'), placeholder: 'Describe mechanical defect, parts needed or safety restriction' }),
             opt('evidenceFile', 'Workshop quote / inspection photo', 'file', { accept: '.pdf,.jpg,.jpeg,.png', wide: true }),
           ],
         }
       case 'Inventory':
         return {
-          ...FORM_META.Inventory,
+          ...(isEdit ? FORM_META_EDIT.Inventory : FORM_META_CREATE.Inventory),
           fields: [
-            req('part', 'Part name / description', 'text', { placeholder: 'e.g. Brake pad set · Coaster' }),
-            req('code', 'Part code / SKU', 'text', { defaultValue: `PRT-${inventory.length + 10}` }),
-            req('category', 'Category', 'select', { defaultValue: 'Brakes', options: options('Brakes', 'Filters', 'Lubricants', 'Tyres', 'Electrical', 'Body parts', 'Other') }),
-            req('unit', 'Unit of measure', 'select', { defaultValue: 'pcs', options: options('pcs', 'sets', 'L', 'box', 'pair') }),
-            req('quantity', 'Quantity received', 'number', { min: '0.01', step: '0.01', placeholder: '10' }),
-            req('minimum', 'Minimum stock threshold', 'number', { min: '0', step: '0.01', defaultValue: '4' }),
-            req('unitCost', 'Unit cost (TZS)', 'number', { min: '0', step: '1', placeholder: '45000' }),
-            req('reference', 'Purchase / delivery note ref', 'text', { placeholder: 'e.g. PO-2026-118' }),
-            req('receivedDate', 'Received date', 'date', { defaultValue: TODAY_ISO }),
-            req('supplier', 'Supplier', 'supplier', { wide: true, supplierCategory: 'Spare parts' }),
+            req('part', 'Part name / description', 'text', { placeholder: 'e.g. Brake pad set · Coaster', defaultValue: init('part') }),
+            req('code', 'Part code / SKU', 'text', { defaultValue: init('code', `PRT-${inventory.length + 10}`) }),
+            req('category', 'Category', 'select', { defaultValue: init('category', 'Brakes'), options: options('Brakes', 'Filters', 'Lubricants', 'Tyres', 'Electrical', 'Body parts', 'Other') }),
+            req('unit', 'Unit of measure', 'select', { defaultValue: init('unit', 'pcs'), options: options('pcs', 'sets', 'L', 'box', 'pair') }),
+            req('quantity', isEdit ? 'Current stock quantity' : 'Quantity received', 'number', { min: '0', step: '0.01', placeholder: '10', defaultValue: init('quantity') }),
+            req('minimum', 'Minimum stock threshold', 'number', { min: '0', step: '0.01', defaultValue: init('minimum', '4') }),
+            req('unitCost', 'Unit cost (TZS)', 'number', { min: '0', step: '1', placeholder: '45000', defaultValue: init('unitCost') }),
+            ...(isEdit
+              ? []
+              : [
+                  req('reference', 'Purchase / delivery note ref', 'text', { placeholder: 'e.g. PO-2026-118' }),
+                  req('receivedDate', 'Received date', 'date', { defaultValue: TODAY_ISO }),
+                ]),
+            req('supplier', 'Supplier', 'supplier', { wide: true, supplierCategory: 'Spare parts', defaultValue: init('supplierId') }),
           ],
         }
       case 'Suppliers':
+        if (isEdit) {
+          return {
+            ...FORM_META_EDIT.Suppliers,
+            fields: [
+              req('name', 'Supplier / company name', 'text', { defaultValue: init('name') }),
+              req('supplierCode', 'Supplier code', 'text', { defaultValue: init('supplierCode') }),
+              req('category', 'Category', 'select', {
+                defaultValue: init('category', 'Spare parts'),
+                options: options('Spare parts', 'Fuel & lubricants', 'Workshop & repairs', 'Tyres & batteries', 'Insurance & licensing', 'General supplies'),
+              }),
+              req('status', 'Supplier status', 'select', { defaultValue: init('status', 'Active'), options: options('Active', 'Preferred', 'Suspended') }),
+              req('contactPerson', 'Contact person', 'text', { defaultValue: init('contactPerson') }),
+              req('phone', 'Phone number', 'tel', { defaultValue: init('phone') }),
+              opt('email', 'Email address', 'email', { defaultValue: init('email') }),
+              req('tinNumber', 'TIN number', 'text', { defaultValue: init('tinNumber') }),
+              opt('vrnNumber', 'VRN / Business licence', 'text', { defaultValue: init('vrnNumber') }),
+              req('paymentTerms', 'Payment terms', 'select', {
+                defaultValue: init('paymentTerms', 'Net 30'),
+                options: options('Cash on delivery', 'Net 15', 'Net 30', 'Mobile money', 'Bank transfer'),
+              }),
+              req('address', 'Physical address', 'text', { defaultValue: init('address') }),
+              req('city', 'City / region', 'text', { defaultValue: init('city', 'Dar es Salaam') }),
+              opt('bankOrMpesaDetails', 'Bank / M-Pesa settlement details', 'text', { wide: true, defaultValue: init('bankOrMpesaDetails') }),
+              opt('notes', 'Supplier notes', 'textarea', { wide: true, defaultValue: init('notes') }),
+            ],
+          }
+        }
         return {
-          ...FORM_META.Suppliers,
+          ...FORM_META_CREATE.Suppliers,
           fields: [
             req('supplier', 'Supplier profile', 'supplier', { wide: true, supplierCategory: 'Spare parts', standaloneNew: true }),
           ],
         }
       case 'Fuel & costs':
         return {
-          ...FORM_META['Fuel & costs'],
+          ...(isEdit ? FORM_META_EDIT['Fuel & costs'] : FORM_META_CREATE['Fuel & costs']),
           fields: [
-            req('date', 'Transaction date', 'date', { defaultValue: TODAY_ISO }),
-            req('vehicleId', 'Vehicle', 'select', { defaultValue: vehicles[0]?.id ?? '', options: vehicleOptions }),
-            req('category', 'Expense category', 'select', { defaultValue: 'Fuel', options: EXPENSE_CATEGORIES.map((c) => ({ label: c, value: c })) }),
-            req('amount', 'Total amount (TZS)', 'number', { min: '1', step: '1', placeholder: '185000' }),
-            opt('quantity', 'Fuel quantity (litres, if Fuel)', 'number', { min: '0', step: '0.01', placeholder: '62' }),
-            opt('odometer', 'Odometer reading (km)', 'number', { min: '0', step: '1', defaultValue: String(vehicles[0]?.odometerKm ?? 48220) }),
-            req('reference', 'Receipt / invoice reference', 'text', { placeholder: 'e.g. FUEL-1035' }),
-            req('recordedBy', 'Responsible person', 'text', { defaultValue: 'Joseph Mushi' }),
-            req('approvalStatus', 'Approval status', 'select', { defaultValue: 'Pending', options: options('Pending', 'Approved', 'Rejected') }),
-            req('supplier', 'Vendor / fuel station / supplier', 'supplier', { wide: true, supplierCategory: 'Fuel & lubricants' }),
+            req('date', 'Transaction date', 'date', { defaultValue: init('date', TODAY_ISO) }),
+            req('vehicleId', 'Vehicle', 'select', { defaultValue: init('vehicleId', vehicles[0]?.id ?? ''), options: vehicleOptions }),
+            req('category', 'Expense category', 'select', { defaultValue: init('category', 'Fuel'), options: EXPENSE_CATEGORIES.map((c) => ({ label: c, value: c })) }),
+            req('amount', 'Total amount (TZS)', 'number', { min: '1', step: '1', placeholder: '185000', defaultValue: init('amount') }),
+            opt('quantity', 'Fuel quantity (litres, if Fuel)', 'number', { min: '0', step: '0.01', placeholder: '62', defaultValue: init('quantity') }),
+            opt('odometer', 'Odometer reading (km)', 'number', { min: '0', step: '1', defaultValue: init('odometer', String(vehicles[0]?.odometerKm ?? 48220)) }),
+            req('reference', 'Receipt / invoice reference', 'text', { placeholder: 'e.g. FUEL-1035', defaultValue: init('reference') }),
+            req('recordedBy', 'Responsible person', 'text', { defaultValue: init('recordedBy', 'Joseph Mushi') }),
+            req('approvalStatus', 'Approval status', 'select', { defaultValue: init('approvalStatus', 'Pending'), options: options('Pending', 'Approved', 'Rejected') }),
+            req('supplier', 'Vendor / fuel station / supplier', 'supplier', { wide: true, supplierCategory: 'Fuel & lubricants', defaultValue: init('supplierId') }),
             opt('receiptFile', 'Receipt / invoice attachment', 'file', { accept: '.pdf,.jpg,.jpeg,.png', wide: true }),
-            req('notes', 'Description / vendor details', 'textarea', { wide: true, placeholder: 'Station, workshop or permit renewal details' }),
+            req('notes', 'Description / vendor details', 'textarea', { wide: true, defaultValue: init('notes'), placeholder: 'Station, workshop or permit renewal details' }),
           ],
         }
       default:
         return null
     }
-  }, [page, vehicles, drivers, routes, students, trips, staffMembers.length, repairs.length, inventory.length, activeBranch, getDriverEligibility])
+  }, [page, isEdit, initialValues, vehicles, drivers, routes, students, trips, guardians, staffMembers.length, repairs.length, inventory.length, activeBranch, getDriverEligibility])
 
   if (!spec) return null
 
@@ -331,9 +453,13 @@ export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: 
       onSubmit={(event) => {
         event.preventDefault()
         const fd = new FormData(event.currentTarget)
-        Object.entries(selectedFileNames).forEach(([fieldName, fileName]) => {
-          if (fileName && !fd.get(`${fieldName}Name`)) {
-            fd.set(`${fieldName}Name`, fileName)
+        Object.entries(selectedFiles).forEach(([fieldName, meta]) => {
+          if (meta) {
+            fd.set(fieldName, meta.fileName)
+            fd.set(`${fieldName}Name`, meta.fileName)
+            fd.set(`${fieldName}__dataUrl`, meta.dataUrl)
+            fd.set(`${fieldName}__mime`, meta.mimeType)
+            fd.set(`${fieldName}__sizeKb`, String(meta.fileSizeKb))
           }
         })
         onSubmit(fd)
@@ -349,6 +475,7 @@ export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: 
                 required={field.required}
                 defaultCategory={field.supplierCategory}
                 standaloneNew={field.standaloneNew}
+                initialSupplierId={field.defaultValue}
               />
             )
           }
@@ -390,21 +517,32 @@ export function RecordForm({ page, onSubmit }: { page: string; onSubmit: (data: 
                 <div className="space-y-1">
                   <Input
                     id={id}
-                    name={field.name}
                     type="file"
                     accept={field.accept}
-                    onChange={(e) => {
+                    onChange={async (e) => {
                       const file = e.target.files?.[0]
-                      setSelectedFileNames((prev) => ({
-                        ...prev,
-                        [field.name]: file?.name ?? '',
-                      }))
+                      if (!file) {
+                        setSelectedFiles((prev) => ({ ...prev, [field.name]: null }))
+                        return
+                      }
+                      try {
+                        const meta = await readUploadedFile(file)
+                        setSelectedFiles((prev) => ({ ...prev, [field.name]: meta }))
+                      } catch {
+                        setSelectedFiles((prev) => ({ ...prev, [field.name]: null }))
+                      }
                     }}
                   />
-                  {selectedFileNames[field.name] && (
-                    <span className="block text-[9px] text-[#176f5f]">
-                      Attached: {selectedFileNames[field.name]}
-                    </span>
+                  {selectedFiles[field.name] && (
+                    <>
+                      <input type="hidden" name={`${field.name}Name`} value={selectedFiles[field.name]?.fileName ?? ''} />
+                      <input type="hidden" name={`${field.name}__dataUrl`} value={selectedFiles[field.name]?.dataUrl ?? ''} />
+                      <input type="hidden" name={`${field.name}__mime`} value={selectedFiles[field.name]?.mimeType ?? ''} />
+                      <input type="hidden" name={`${field.name}__sizeKb`} value={String(selectedFiles[field.name]?.fileSizeKb ?? '')} />
+                      <span className="block text-[9px] text-[#176f5f]">
+                        Attached: {selectedFiles[field.name]?.fileName} ({selectedFiles[field.name]?.fileSizeKb} KB)
+                      </span>
+                    </>
                   )}
                 </div>
               ) : (

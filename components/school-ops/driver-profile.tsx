@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import {
   AlertTriangle, ArrowLeft, Award, Bus, CheckCircle2, ClipboardCheck,
-  FilePlus2, Phone, Plus, ShieldAlert, ShieldCheck, UserCheck,
+  Download, Edit3, Eye, FilePlus2, Phone, Plus, ShieldAlert, ShieldCheck, Trash2, UserCheck,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
@@ -14,8 +14,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  DocumentPreviewDialog,
+  readUploadedFile,
+  triggerAttachmentDownload,
+  type UploadedFilePayload,
+} from '@/components/school-ops/document-preview'
 import { daysUntil, useSchoolOps } from '@/lib/school-ops/store'
-import type { DriverQualification } from '@/lib/school-ops/types'
+import type { DocumentAttachment, DriverQualification } from '@/lib/school-ops/types'
 import { cn } from '@/lib/utils'
 
 interface DriverModuleProps {
@@ -31,8 +37,17 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
     driverQualifications,
     activeBranch,
     getDriverEligibility,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
     addDriver,
+    updateDriver,
+    deleteDriver,
   } = useSchoolOps()
+
+  const canCreateDriver = canCreateModule('Drivers')
+  const canEditDriver = canEditModule('Drivers')
+  const canDeleteDriver = canDeleteModule('Drivers')
 
   const [search, setSearch] = useState('')
   const [addOpen, setAddOpen] = useState(false)
@@ -45,6 +60,54 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
   const [address, setAddress] = useState('')
   const [emergencyName, setEmergencyName] = useState('')
   const [emergencyPhone, setEmergencyPhone] = useState('')
+
+  const [editDriverTarget, setEditDriverTarget] = useState<ReturnType<typeof useSchoolOps>['drivers'][number] | null>(null)
+  const [deleteDriverTarget, setDeleteDriverTarget] = useState<ReturnType<typeof useSchoolOps>['drivers'][number] | null>(null)
+  const [edName, setEdName] = useState('')
+  const [edStaffNo, setEdStaffNo] = useState('')
+  const [edPhone, setEdPhone] = useState('')
+  const [edEmail, setEdEmail] = useState('')
+  const [edBranch, setEdBranch] = useState('Main Campus')
+  const [edStatus, setEdStatus] = useState<'Active' | 'On Leave' | 'Suspended' | 'Terminated'>('Active')
+  const [edEmpDate, setEdEmpDate] = useState('')
+  const [edAddress, setEdAddress] = useState('')
+  const [edEmergName, setEdEmergName] = useState('')
+  const [edEmergPhone, setEdEmergPhone] = useState('')
+
+  const openEditDriver = (drv: ReturnType<typeof useSchoolOps>['drivers'][number]) => {
+    setEditDriverTarget(drv)
+    setEdName(drv.fullName)
+    setEdStaffNo(drv.staffNumber)
+    setEdPhone(drv.phone)
+    setEdEmail(drv.email)
+    setEdBranch(drv.branch)
+    setEdStatus(drv.employmentStatus)
+    setEdEmpDate(drv.employmentDate)
+    setEdAddress(drv.residentialAddress)
+    setEdEmergName(drv.emergencyContactName)
+    setEdEmergPhone(drv.emergencyContactPhone)
+  }
+
+  const handleSaveEditDriver = () => {
+    if (!editDriverTarget || !edName.trim() || !edStaffNo.trim()) {
+      toast.error('Full name and staff number are required.')
+      return
+    }
+    updateDriver(editDriverTarget.id, {
+      fullName: edName.trim(),
+      staffNumber: edStaffNo.trim().toUpperCase(),
+      phone: edPhone.trim() || editDriverTarget.phone,
+      email: edEmail.trim() || editDriverTarget.email,
+      branch: edBranch || editDriverTarget.branch,
+      employmentStatus: edStatus,
+      employmentDate: edEmpDate || editDriverTarget.employmentDate,
+      residentialAddress: edAddress.trim() || editDriverTarget.residentialAddress,
+      emergencyContactName: edEmergName.trim() || editDriverTarget.emergencyContactName,
+      emergencyContactPhone: edEmergPhone.trim() || editDriverTarget.emergencyContactPhone,
+    })
+    toast.success(`Updated driver ${edName.trim()}.`)
+    setEditDriverTarget(null)
+  }
 
   const filteredDrivers = useMemo(() => {
     return drivers.filter((d) => {
@@ -60,6 +123,7 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
   if (selectedDriver) {
     return (
       <DriverProfileView
+        key={selectedDriver.id}
         driver={selectedDriver}
         onBack={() => onSelectDriver(null)}
         onOpenBus={onOpenBus}
@@ -117,9 +181,11 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
           </p>
         </div>
         <div className="welcome-actions">
-          <Button className="primary-action" onClick={() => setAddOpen(true)}>
-            <Plus data-icon="inline-start" /> Add driver
-          </Button>
+          {canCreateDriver && (
+            <Button className="primary-action" onClick={() => setAddOpen(true)}>
+              <Plus data-icon="inline-start" /> Add driver
+            </Button>
+          )}
         </div>
       </div>
 
@@ -210,11 +276,23 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
                   </div>
                 )}
 
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[9px] text-[#89958f]">Route {drv.assignedRouteCode ?? '—'} · {drv.tripsCompletedMonth} trips this month</span>
-                  <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectDriver(drv.id)}>
-                    Open Driver Profile
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    {canEditDriver && (
+                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px]" onClick={() => openEditDriver(drv)}>
+                        <Edit3 className="mr-1 h-3 w-3" /> Edit
+                      </Button>
+                    )}
+                    {canDeleteDriver && (
+                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteDriverTarget(drv)}>
+                        <Trash2 className="mr-1 h-3 w-3" /> Delete
+                      </Button>
+                    )}
+                    <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectDriver(drv.id)}>
+                      Open Driver Profile
+                    </Button>
+                  </div>
                 </div>
               </div>
             )
@@ -278,6 +356,103 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Driver Dialog */}
+      <Dialog open={Boolean(editDriverTarget)} onOpenChange={(o) => !o && setEditDriverTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit driver profile · {editDriverTarget?.fullName}</DialogTitle>
+            <DialogDescription>Update contact details, employment status, campus and emergency contact.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Full name <span>*</span></label>
+              <Input value={edName} onChange={(e) => setEdName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Staff / employee number <span>*</span></label>
+              <Input value={edStaffNo} onChange={(e) => setEdStaffNo(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Phone</label>
+              <Input value={edPhone} onChange={(e) => setEdPhone(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Work email</label>
+              <Input type="email" value={edEmail} onChange={(e) => setEdEmail(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Employment status</label>
+              <Select value={edStatus} onValueChange={(v) => setEdStatus((v ?? 'Active') as typeof edStatus)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="On Leave">On Leave</SelectItem>
+                  <SelectItem value="Suspended">Suspended</SelectItem>
+                  <SelectItem value="Terminated">Terminated</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={edBranch} onValueChange={(v) => setEdBranch(v ?? 'Main Campus')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Employment date</label>
+              <Input type="date" value={edEmpDate} onChange={(e) => setEdEmpDate(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Residential address</label>
+              <Input value={edAddress} onChange={(e) => setEdAddress(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Emergency contact name</label>
+              <Input value={edEmergName} onChange={(e) => setEdEmergName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Emergency contact phone</label>
+              <Input value={edEmergPhone} onChange={(e) => setEdEmergPhone(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditDriverTarget(null)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveEditDriver}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Driver Confirmation */}
+      <Dialog open={Boolean(deleteDriverTarget)} onOpenChange={(o) => !o && setDeleteDriverTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete driver {deleteDriverTarget?.fullName}?</DialogTitle>
+            <DialogDescription>
+              This removes {deleteDriverTarget?.fullName} ({deleteDriverTarget?.staffNumber}) from the driver roster and clears any assigned vehicle link.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDriverTarget(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteDriverTarget) return
+                const name = deleteDriverTarget.fullName
+                deleteDriver(deleteDriverTarget.id)
+                setDeleteDriverTarget(null)
+                toast.success(`Removed driver ${name}.`)
+              }}
+            >
+              Delete driver
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -303,11 +478,21 @@ function DriverProfileView({
     attachments,
     activeRole,
     getDriverEligibility,
+    canEditModule,
+    canDeleteModule,
+    hasPermission,
+    updateDriver,
+    deleteDriver,
     addDriverQualification,
     verifyDriverQualification,
     addDriverIncident,
     uploadAttachment,
+    logAttachmentDownload,
   } = useSchoolOps()
+
+  const canEditDriver = canEditModule('Drivers')
+  const canDeleteDriver = canDeleteModule('Drivers')
+  const canVerifyDocs = hasPermission('docs.verify')
 
   const elig = getDriverEligibility(driver.id)
   const bus = vehicles.find((v) => v.id === driver.assignedVehicleId)
@@ -329,12 +514,59 @@ function DriverProfileView({
   const [qIssue, setQIssue] = useState('2026-12-12')
   const [qExpiry, setQExpiry] = useState('2028-12-12')
   const [qFile, setQFile] = useState('')
+  const [qFileMeta, setQFileMeta] = useState<UploadedFilePayload | null>(null)
+  const [previewDoc, setPreviewDoc] = useState<DocumentAttachment | null>(null)
 
   const [incOpen, setIncOpen] = useState(false)
   const [incType, setIncType] = useState<'Incident' | 'Disciplinary' | 'Safety Commendation'>('Incident')
   const [incSeverity, setIncSeverity] = useState<'Low' | 'Medium' | 'High'>('Low')
   const [incSummary, setIncSummary] = useState('')
   const [incAction, setIncAction] = useState('')
+
+  const [editProfileOpen, setEditProfileOpen] = useState(false)
+  const [deleteProfileOpen, setDeleteProfileOpen] = useState(false)
+  const [epName, setEpName] = useState(driver.fullName)
+  const [epStaffNo, setEpStaffNo] = useState(driver.staffNumber)
+  const [epPhone, setEpPhone] = useState(driver.phone)
+  const [epEmail, setEpEmail] = useState(driver.email)
+  const [epBranch, setEpBranch] = useState(driver.branch)
+  const [epStatus, setEpStatus] = useState(driver.employmentStatus)
+  const [epAddress, setEpAddress] = useState(driver.residentialAddress)
+  const [epEmergName, setEpEmergName] = useState(driver.emergencyContactName)
+  const [epEmergPhone, setEpEmergPhone] = useState(driver.emergencyContactPhone)
+
+  const openProfileEdit = () => {
+    setEpName(driver.fullName)
+    setEpStaffNo(driver.staffNumber)
+    setEpPhone(driver.phone)
+    setEpEmail(driver.email)
+    setEpBranch(driver.branch)
+    setEpStatus(driver.employmentStatus)
+    setEpAddress(driver.residentialAddress)
+    setEpEmergName(driver.emergencyContactName)
+    setEpEmergPhone(driver.emergencyContactPhone)
+    setEditProfileOpen(true)
+  }
+
+  const handleSaveProfileEdit = () => {
+    if (!epName.trim() || !epStaffNo.trim()) {
+      toast.error('Full name and staff number are required.')
+      return
+    }
+    updateDriver(driver.id, {
+      fullName: epName.trim(),
+      staffNumber: epStaffNo.trim().toUpperCase(),
+      phone: epPhone.trim() || driver.phone,
+      email: epEmail.trim() || driver.email,
+      branch: epBranch || driver.branch,
+      employmentStatus: epStatus,
+      residentialAddress: epAddress.trim() || driver.residentialAddress,
+      emergencyContactName: epEmergName.trim() || driver.emergencyContactName,
+      emergencyContactPhone: epEmergPhone.trim() || driver.emergencyContactPhone,
+    })
+    setEditProfileOpen(false)
+    toast.success('Driver profile updated.')
+  }
 
   const canViewDisciplinary = ['School director', 'Transport manager', 'HR manager'].includes(activeRole)
 
@@ -344,18 +576,21 @@ function DriverProfileView({
       return
     }
     let attId: string | undefined
-    if (qFile.trim()) {
-      const lower = qFile.toLowerCase()
-      const fmt = lower.endsWith('.jpg') ? 'JPG' : lower.endsWith('.jpeg') ? 'JPEG' : lower.endsWith('.png') ? 'PNG' : 'PDF'
+    const effectiveFileName = qFile.trim() || qFileMeta?.fileName || ''
+    if (effectiveFileName) {
+      const lower = effectiveFileName.toLowerCase()
+      const fmt = qFileMeta?.fileFormat ?? (lower.endsWith('.jpg') ? 'JPG' : lower.endsWith('.jpeg') ? 'JPEG' : lower.endsWith('.png') ? 'PNG' : 'PDF')
       const att = uploadAttachment({
         entityType: 'DRIVER',
         entityId: driver.id,
         entityLabel: `Driver ${driver.staffNumber} · ${driver.fullName}`,
-        title: qFile.trim(),
+        title: effectiveFileName,
         category: qType,
-        fileName: qFile.trim(),
+        fileName: effectiveFileName,
         fileFormat: fmt,
-        fileSizeKb: 360,
+        fileSizeKb: qFileMeta?.fileSizeKb ?? 360,
+        mimeType: qFileMeta?.mimeType,
+        dataUrl: qFileMeta?.dataUrl,
         referenceNumber: qRef.trim(),
         issueDate: qIssue || '2026-12-12',
         expiryDate: qExpiry,
@@ -378,6 +613,7 @@ function DriverProfileView({
     setQualOpen(false)
     setQRef('')
     setQFile('')
+    setQFileMeta(null)
     toast.success('Qualification added as Pending Verification.')
   }
 
@@ -440,12 +676,24 @@ function DriverProfileView({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setQualOpen(true)}>
-                <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add licence / training
-              </Button>
-              {canViewDisciplinary && (
+              {canEditDriver && (
+                <>
+                  <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openProfileEdit}>
+                    <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit driver
+                  </Button>
+                  <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setQualOpen(true)}>
+                    <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add licence / training
+                  </Button>
+                </>
+              )}
+              {canViewDisciplinary && canEditDriver && (
                 <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setIncOpen(true)}>
                   <Plus className="mr-1.5 h-3.5 w-3.5" /> Log incident / note
+                </Button>
+              )}
+              {canDeleteDriver && (
+                <Button variant="outline" size="sm" className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
+                  <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
                 </Button>
               )}
             </div>
@@ -496,6 +744,7 @@ function DriverProfileView({
             <CardContent className="space-y-2.5">
               {quals.map((q) => {
                 const left = daysUntil(q.expiryDate)
+                const qAtt = q.attachmentId ? attachments.find((a) => a.id === q.attachmentId) : undefined
                 return (
                   <div key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] p-3.5 text-[10px]">
                     <div>
@@ -517,7 +766,12 @@ function DriverProfileView({
                       <span className={cn('status-pill', q.verificationStatus === 'Verified' ? 'status-positive' : q.verificationStatus === 'Expired' ? 'status-negative' : 'status-warning')}>
                         <i />{q.verificationStatus}
                       </span>
-                      {q.verificationStatus === 'Pending Verification' && (
+                      {qAtt && (
+                        <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => setPreviewDoc(qAtt)}>
+                          <Eye className="mr-1 h-3 w-3" /> Preview
+                        </Button>
+                      )}
+                      {canVerifyDocs && q.verificationStatus === 'Pending Verification' && (
                         <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => { verifyDriverQualification(q.id, 'Verified'); toast.success('Qualification verified.') }}>
                           <CheckCircle2 className="mr-1 h-3 w-3" /> Verify
                         </Button>
@@ -641,14 +895,39 @@ function DriverProfileView({
                 <p className="text-[10px] text-[#76857f]">No attached files yet. Add a licence or document above.</p>
               ) : (
                 drvDocs.map((att) => (
-                  <div key={att.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                  <div key={att.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
                     <div>
-                      <strong>{att.fileName}</strong>
-                      <span className="block text-[9px] text-[#76857f]">{att.category} · Ref {att.referenceNumber} · Uploaded {att.uploadedAt}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewDoc(att)}
+                        className="font-semibold text-[#19332e] hover:text-[#176f5f] hover:underline"
+                      >
+                        {att.fileName}
+                      </button>
+                      <span className="block text-[9px] text-[#76857f]">
+                        {att.category} · Ref {att.referenceNumber} · {att.fileFormat} ({att.fileSizeKb} KB) · Uploaded {att.uploadedAt}
+                      </span>
                     </div>
-                    <span className={cn('status-pill', att.verificationStatus === 'Verified' ? 'status-positive' : att.verificationStatus === 'Expired' ? 'status-negative' : 'status-warning')}>
-                      <i />{att.verificationStatus}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className={cn('status-pill', att.verificationStatus === 'Verified' ? 'status-positive' : att.verificationStatus === 'Expired' ? 'status-negative' : 'status-warning')}>
+                        <i />{att.verificationStatus}
+                      </span>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => setPreviewDoc(att)}>
+                        <Eye className="mr-1 h-3 w-3" /> Preview
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 px-2 text-[9px]"
+                        onClick={() => {
+                          logAttachmentDownload(att.id)
+                          triggerAttachmentDownload(att)
+                          toast.success(`Download logged for ${att.fileName}`)
+                        }}
+                      >
+                        <Download className="h-3 w-3" />
+                      </Button>
+                    </div>
                   </div>
                 ))
               )}
@@ -709,11 +988,26 @@ function DriverProfileView({
               <Input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0]
-                  if (f) setQFile(f.name)
+                  if (!f) {
+                    setQFileMeta(null)
+                    return
+                  }
+                  try {
+                    const meta = await readUploadedFile(f)
+                    setQFileMeta(meta)
+                    setQFile(meta.fileName)
+                  } catch {
+                    setQFile(f.name)
+                  }
                 }}
               />
+              {qFileMeta && (
+                <span className="mt-1 block text-[9px] text-[#176f5f]">
+                  Ready for preview: {qFileMeta.fileName} ({qFileMeta.fileSizeKb} KB)
+                </span>
+              )}
             </div>
             <div className="record-form-field">
               <label>Evidence filename</label>
@@ -772,6 +1066,109 @@ function DriverProfileView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Driver Profile Dialog */}
+      <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit driver · {driver.fullName}</DialogTitle>
+            <DialogDescription>Update contact information, employment status, campus and emergency details.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Full name <span>*</span></label>
+              <Input value={epName} onChange={(e) => setEpName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Staff number <span>*</span></label>
+              <Input value={epStaffNo} onChange={(e) => setEpStaffNo(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Phone</label>
+              <Input value={epPhone} onChange={(e) => setEpPhone(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Email</label>
+              <Input type="email" value={epEmail} onChange={(e) => setEpEmail(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Employment status</label>
+              <Select value={epStatus} onValueChange={(v) => setEpStatus((v ?? 'Active') as typeof epStatus)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="On Leave">On Leave</SelectItem>
+                  <SelectItem value="Suspended">Suspended</SelectItem>
+                  <SelectItem value="Terminated">Terminated</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={epBranch} onValueChange={(v) => setEpBranch(v ?? 'Main Campus')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Residential address</label>
+              <Input value={epAddress} onChange={(e) => setEpAddress(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Emergency contact name</label>
+              <Input value={epEmergName} onChange={(e) => setEpEmergName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Emergency contact phone</label>
+              <Input value={epEmergPhone} onChange={(e) => setEpEmergPhone(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditProfileOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveProfileEdit}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Driver Confirmation */}
+      <Dialog open={deleteProfileOpen} onOpenChange={setDeleteProfileOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete driver {driver.fullName}?</DialogTitle>
+            <DialogDescription>
+              This removes {driver.fullName} ({driver.staffNumber}) from the roster and clears any assigned vehicle link.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteProfileOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const name = driver.fullName
+                deleteDriver(driver.id)
+                setDeleteProfileOpen(false)
+                toast.success(`Removed driver ${name}.`)
+                onBack()
+              }}
+            >
+              Delete driver
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <DocumentPreviewDialog
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        onDownload={(doc) => {
+          logAttachmentDownload(doc.id)
+          triggerAttachmentDownload(doc)
+          toast.success(`Download logged for ${doc.fileName}`)
+        }}
+      />
     </div>
   )
 }

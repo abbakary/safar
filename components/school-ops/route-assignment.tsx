@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
-  AlertTriangle, Bus, CheckCircle2, MapPin, Plus, Route as RouteIcon,
-  ShieldCheck, Users,
+  AlertTriangle, Bus, CheckCircle2, Edit3, MapPin, Plus, Route as RouteIcon,
+  ShieldCheck, Trash2, Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -31,10 +31,19 @@ export function RouteAssignmentModule() {
     getGuardiansForStudent,
     getBusCompliance,
     getDriverEligibility,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
     assignStudentTransport,
     addTransportRoute,
+    updateTransportRoute,
+    deleteTransportRoute,
     toggleRouteStatus,
   } = useSchoolOps()
+
+  const canCreateRoute = canCreateModule('Trips & routes')
+  const canEditRoute = canEditModule('Trips & routes')
+  const canDeleteRoute = canDeleteModule('Trips & routes')
 
   const [selectedStudentId, setSelectedStudentId] = useState(students[0]?.id ?? 'stu-001')
   const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? students[0]
@@ -58,6 +67,79 @@ export function RouteAssignmentModule() {
   const [newSpeedLimit, setNewSpeedLimit] = useState('50')
   const [newCapacity, setNewCapacity] = useState('28')
   const [newStopsText, setNewStopsText] = useState('Mikocheni B (06:20), Victoria Junction (06:40), Morocco Square (06:55)')
+
+  // Edit / Delete Route state
+  const [editRouteTarget, setEditRouteTarget] = useState<TransportRoute | null>(null)
+  const [deleteRouteTarget, setDeleteRouteTarget] = useState<TransportRoute | null>(null)
+  const [erName, setErName] = useState('')
+  const [erBranch, setErBranch] = useState('Main Campus')
+  const [erDistance, setErDistance] = useState('16')
+  const [erSpeedLimit, setErSpeedLimit] = useState('50')
+  const [erCapacity, setErCapacity] = useState('28')
+  const [erDirection, setErDirection] = useState<'Morning & Afternoon' | 'Morning only' | 'Afternoon only'>('Morning & Afternoon')
+  const [erStopsText, setErStopsText] = useState('')
+
+  const openEditRoute = (r: TransportRoute) => {
+    setEditRouteTarget(r)
+    setErName(r.name)
+    setErBranch(r.branch)
+    setErDistance(String(r.distanceKm))
+    setErSpeedLimit(String(r.speedLimitKmh))
+    setErCapacity(String(r.capacity ?? 28))
+    setErDirection(r.direction ?? 'Morning & Afternoon')
+    setErStopsText(
+      r.stops
+        .filter((s) => s.name !== 'Mwangaza Academy')
+        .map((s) => `${s.name} (${s.etaMorning})`)
+        .join(', '),
+    )
+  }
+
+  const handleSaveEditRoute = () => {
+    if (!editRouteTarget || !erName.trim()) {
+      toast.error('Route name is required.')
+      return
+    }
+    const rawStops = erStopsText.split(',').map((s) => s.trim()).filter(Boolean)
+    const stops: TransportRoute['stops'] = [
+      ...rawStops.map((s, idx) => {
+        const cleanName = s.replace(/\([^)]*\)/g, '').trim()
+        const etaMatch = s.match(/\(([^)]+)\)/)
+        const existingStop = editRouteTarget.stops[idx]
+        return {
+          order: idx + 1,
+          name: cleanName || `Stop ${idx + 1}`,
+          zone: existingStop?.zone ?? 'Configured Stop',
+          etaMorning: etaMatch?.[1] ?? existingStop?.etaMorning ?? `06:${String(15 + idx * 15).padStart(2, '0')}`,
+          etaAfternoon: existingStop?.etaAfternoon ?? `16:${String(15 - idx * 10).padStart(2, '0')}`,
+          mapX: existingStop?.mapX ?? 18 + idx * 18,
+          mapY: existingStop?.mapY ?? 32 + idx * 8,
+          lat: existingStop?.lat,
+          lng: existingStop?.lng,
+        }
+      }),
+      {
+        order: rawStops.length + 1,
+        name: 'Mwangaza Academy',
+        zone: 'Campus Gate',
+        etaMorning: '07:20',
+        etaAfternoon: '15:30',
+        mapX: 78,
+        mapY: 58,
+      },
+    ]
+    updateTransportRoute(editRouteTarget.code, {
+      name: erName.trim(),
+      branch: erBranch || editRouteTarget.branch,
+      distanceKm: Number(erDistance) || editRouteTarget.distanceKm,
+      speedLimitKmh: Number(erSpeedLimit) || editRouteTarget.speedLimitKmh,
+      capacity: Number(erCapacity) || editRouteTarget.capacity,
+      direction: erDirection,
+      stops: rawStops.length > 0 ? stops : editRouteTarget.stops,
+    })
+    toast.success(`Updated route ${editRouteTarget.code}.`)
+    setEditRouteTarget(null)
+  }
 
   useEffect(() => {
     if (!selectedStudent) return
@@ -182,9 +264,11 @@ export function RouteAssignmentModule() {
           </p>
         </div>
         <div className="welcome-actions">
-          <Button className="primary-action" onClick={() => setRouteModalOpen(true)}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Create route
-          </Button>
+          {canCreateRoute && (
+            <Button className="primary-action" onClick={() => setRouteModalOpen(true)}>
+              <Plus className="mr-1 h-3.5 w-3.5" /> Create route
+            </Button>
+          )}
         </div>
       </div>
 
@@ -275,7 +359,17 @@ export function RouteAssignmentModule() {
                   </div>
                   <div className="record-form-field">
                     <label>Assigned bus <span>*</span></label>
-                    <Select value={vehicleId} onValueChange={(v) => v && setVehicleId(v)}>
+                    <Select
+                      value={vehicleId}
+                      onValueChange={(v) => {
+                        if (!v) return
+                        setVehicleId(v)
+                        const pickedBus = vehicles.find((vh) => vh.id === v)
+                        if (pickedBus?.assignedDriverId) setDriverId(pickedBus.assignedDriverId)
+                        const activeCrew = assignments.find((a) => a.vehicleId === v && a.active)
+                        if (activeCrew?.attendantName) setAttendantName(activeCrew.attendantName)
+                      }}
+                    >
                       <SelectTrigger><SelectValue /></SelectTrigger>
                       <SelectContent>
                         {vehicles.map((v) => (
@@ -343,11 +437,13 @@ export function RouteAssignmentModule() {
                   </div>
                 </div>
 
-                <div className="flex justify-end pt-2">
-                  <Button className="primary-action" onClick={handleSaveAssignment}>
-                    <ShieldCheck className="mr-1 h-4 w-4" /> Save &amp; validate transport assignment
-                  </Button>
-                </div>
+                {canEditRoute && (
+                  <div className="flex justify-end pt-2">
+                    <Button className="primary-action" onClick={handleSaveAssignment}>
+                      <ShieldCheck className="mr-1 h-4 w-4" /> Save &amp; validate transport assignment
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -431,9 +527,23 @@ export function RouteAssignmentModule() {
                         {route.branch} · {route.distanceKm} km · Limit {route.speedLimitKmh} km/h · Riders {ridersCount}/{route.capacity ?? 28}
                       </p>
                     </div>
-                    <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => toggleRouteStatus(route.code)}>
-                      {route.status === 'Paused' ? 'Activate route' : 'Pause route'}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {canEditRoute && (
+                        <>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => openEditRoute(route)}>
+                            <Edit3 className="mr-1 h-3 w-3" /> Edit
+                          </Button>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => toggleRouteStatus(route.code)}>
+                            {route.status === 'Paused' ? 'Activate' : 'Pause'}
+                          </Button>
+                        </>
+                      )}
+                      {canDeleteRoute && (
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteRouteTarget(route)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
@@ -513,6 +623,90 @@ export function RouteAssignmentModule() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setRouteModalOpen(false)}>Cancel</Button>
             <Button className="primary-action" onClick={handleCreateRoute}>Create route</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Route Modal */}
+      <Dialog open={Boolean(editRouteTarget)} onOpenChange={(o) => !o && setEditRouteTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit route · {editRouteTarget?.code}</DialogTitle>
+            <DialogDescription>Modify corridor distance, speed limit, capacity, direction, or stop sequence.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Route name <span>*</span></label>
+              <Input value={erName} onChange={(e) => setErName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={erBranch} onValueChange={(v) => v && setErBranch(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Distance (km)</label>
+              <Input type="number" value={erDistance} onChange={(e) => setErDistance(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Speed threshold (km/h)</label>
+              <Input type="number" value={erSpeedLimit} onChange={(e) => setErSpeedLimit(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Route capacity (seats)</label>
+              <Input type="number" value={erCapacity} onChange={(e) => setErCapacity(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Service direction</label>
+              <Select value={erDirection} onValueChange={(v) => v && setErDirection(v as typeof erDirection)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Morning & Afternoon">Morning &amp; Afternoon</SelectItem>
+                  <SelectItem value="Morning only">Morning only</SelectItem>
+                  <SelectItem value="Afternoon only">Afternoon only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Ordered stops with AM ETA (comma-separated)</label>
+              <Input value={erStopsText} onChange={(e) => setErStopsText(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditRouteTarget(null)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveEditRoute}>Save route changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Route Confirmation */}
+      <Dialog open={Boolean(deleteRouteTarget)} onOpenChange={(o) => !o && setDeleteRouteTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete route {deleteRouteTarget?.code} · {deleteRouteTarget?.name}?</DialogTitle>
+            <DialogDescription>
+              This removes the route template and clears route references from assigned buses.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteRouteTarget(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteRouteTarget) return
+                const code = deleteRouteTarget.code
+                deleteTransportRoute(code)
+                setDeleteRouteTarget(null)
+                toast.success(`Deleted route ${code}.`)
+              }}
+            >
+              Delete route
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

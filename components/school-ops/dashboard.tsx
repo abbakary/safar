@@ -1,17 +1,13 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Activity, ArrowRight, ArrowUpRight, Bell, BookOpen, Bus, CalendarDays,
-  Check, ChevronRight, ClipboardCheck, Download, FileCheck2, FileSpreadsheet,
-  FileText, Fuel, Gauge, GraduationCap, LayoutDashboard, MapPin, Menu, Navigation,
-  Package, Plus, QrCode, Radio, RotateCcw, Route, Settings2, ShieldAlert,
-  ShieldCheck, SlidersHorizontal, Sparkles, UserCheck, Users, Wrench, X,
+  Activity, ArrowRight, Bell, BookOpen, Bus, CalendarDays,
+  Check, ChevronRight, ClipboardCheck, Download, Eye, FileCheck2, FileSpreadsheet,
+  FileText, Fuel, GraduationCap, LayoutDashboard, MapPin, Menu, Navigation,
+  Package, Pencil, Plus, Printer, QrCode, Radio, RotateCcw, Route, Settings2, ShieldAlert,
+  ShieldCheck, SlidersHorizontal, Sparkles, Trash2, UserCheck, Users, Wrench, X,
 } from 'lucide-react'
-import {
-  Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip,
-  XAxis, YAxis, Bar, BarChart,
-} from 'recharts'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -24,17 +20,26 @@ import { FleetModule } from '@/components/school-ops/bus-profile'
 import { DriverModule } from '@/components/school-ops/driver-profile'
 import { DriverPortal } from '@/components/school-ops/driver-portal'
 import { GuardianAccountsPanel } from '@/components/school-ops/guardian-accounts-panel'
+import { OverviewAnalytics } from '@/components/school-ops/overview-analytics'
 import { ParentPortal } from '@/components/school-ops/parent-portal'
 import { RouteAssignmentModule } from '@/components/school-ops/route-assignment'
 import { BulkStudentImportDialog, StudentRegistrationWizard } from '@/components/school-ops/student-registration-wizard'
+import {
+  BatchQrCardsDialog,
+  StudentPhotoAvatar,
+  StudentQrCardDialog,
+  StudentQrPassCard,
+  getStudentQrToken,
+  resolveStudentByQr,
+} from '@/components/school-ops/student-qr-card'
 import { StudentTransportModule } from '@/components/school-ops/student-transport'
 import { DocumentCenterModule } from '@/components/school-ops/document-center'
+import { DocumentPreviewDialog, triggerAttachmentDownload } from '@/components/school-ops/document-preview'
 import { NotificationsCenterModule } from '@/components/school-ops/notifications-center'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
 import { GoogleMapsProvider } from '@/components/school-ops/google-maps-provider'
 import { LiveTrackingPage } from '@/components/school-ops/live-tracking-page'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -43,6 +48,7 @@ import { getRecordFormSpec, RecordForm } from '@/components/school-ops/record-fo
 import { TODAY_ISO } from '@/lib/school-ops/seed-data'
 import { SchoolOpsProvider, daysUntil, formatTzs, useSchoolOps } from '@/lib/school-ops/store'
 import type {
+  DocumentAttachment,
   ExpenseCategory,
   RepairJob,
   StaffMember,
@@ -112,16 +118,6 @@ const navGroups = [
   },
 ]
 
-const trendData = [
-  { day: 'Mon', present: 87, absent: 13 },
-  { day: 'Tue', present: 91, absent: 9 },
-  { day: 'Wed', present: 84, absent: 16 },
-  { day: 'Thu', present: 94, absent: 6 },
-  { day: 'Fri', present: 89, absent: 11 },
-  { day: 'Mon', present: 96, absent: 4 },
-  { day: 'Tue', present: 92, absent: 8 },
-]
-
 const pageCopy: Record<string, { title: string; subtitle: string; action: string }> = {
   Students: { title: 'Students', subtitle: 'Student records, guardians, routes and bus assignments.', action: 'Add student' },
   Attendance: { title: 'Attendance', subtitle: 'A live view of student presence across classes and transport events.', action: 'Take attendance' },
@@ -149,6 +145,7 @@ export function SchoolDashboard({ mapsApiKey }: { mapsApiKey?: string }) {
 
 function SchoolDashboardInner() {
   const {
+    hydrated,
     activeRole,
     setActiveRole,
     activeParentId,
@@ -178,23 +175,49 @@ function SchoolDashboardInner() {
     guardians,
     guardianLinks,
     parentInvitations,
+    corrections,
     getGuardiansForStudent,
     getStudentsForGuardian,
     getBusCompliance,
     getDriverEligibility,
     canViewModule,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
+    hasPermission,
     addStudent,
+    updateStudent,
+    deleteStudent,
     addTrip,
+    updateTrip,
+    deleteTrip,
+    updateTripStatus,
     addInspection,
+    updateInspection,
+    deleteInspection,
     addRepair,
+    updateRepair,
+    deleteRepair,
+    updateInventoryPart,
+    deleteInventoryPart,
     addInventoryPart,
     addSupplier,
+    updateSupplier,
+    deleteSupplier,
     addExpense,
+    updateExpense,
+    deleteExpense,
+    updateExpenseApproval,
     addStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
     addDriver,
     addDriverQualification,
     recordBusAttendanceEvent,
+    deleteAttendanceEvent,
+    addAttendanceCorrection,
     uploadAttachment,
+    logAttachmentDownload,
     acknowledgeSpeedEvent,
     resolveDeviation,
     updateRepairStatus,
@@ -217,6 +240,30 @@ function SchoolDashboardInner() {
   const [period, setPeriod] = useState('This week')
   const [showAlerts, setShowAlerts] = useState(false)
   const [formPage, setFormPage] = useState('Students')
+  const [detailTarget, setDetailTarget] = useState<{ page: string; id: string } | null>(null)
+  const [editTarget, setEditTarget] = useState<{ page: string; id: string } | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<{ page: string; id: string; label: string } | null>(null)
+  const [previewAttachment, setPreviewAttachment] = useState<DocumentAttachment | null>(null)
+  const [qrCardStudentId, setQrCardStudentId] = useState<string | null>(null)
+  const [batchQrOpen, setBatchQrOpen] = useState(false)
+  const [scannedInfoStudentId, setScannedInfoStudentId] = useState<string | null>(null)
+
+  const qrCheckedRef = useRef(false)
+
+  useEffect(() => {
+    if (!hydrated || qrCheckedRef.current || typeof window === 'undefined') return
+    qrCheckedRef.current = true
+    const params = new URLSearchParams(window.location.search)
+    const qrParam = params.get('qr')
+    if (qrParam) {
+      const matched = resolveStudentByQr(students, qrParam)
+      if (matched) {
+        setScannedInfoStudentId(matched.id)
+      } else {
+        toast.error(`QR Pass "${qrParam}" did not match any registered student.`)
+      }
+    }
+  }, [hydrated, students])
 
   // Enforce RBAC role redirect if on a restricted page
   const effectivePage = !canViewModule(activePage)
@@ -226,50 +273,6 @@ function SchoolDashboardInner() {
         ? 'Driver portal'
         : 'Overview'
     : activePage
-
-  const filteredOverviewBuses = useMemo(() => {
-    return vehicles.filter((v) => {
-      if (activeBranch !== 'All campuses' && v.branch !== activeBranch) return false
-      if (routeFilter !== 'All routes' && v.assignedRouteCode !== routeFilter) return false
-      if (busStatusFilter !== 'All statuses' && v.status !== busStatusFilter) return false
-      return true
-    })
-  }, [vehicles, activeBranch, routeFilter, busStatusFilter])
-
-  // Real computed metrics from store
-  const legalDocsDueCount = useMemo(() => {
-    return legalDocuments.filter((d) => {
-      const left = daysUntil(d.expiryDate)
-      return (
-        d.verificationStatus === 'Expired' ||
-        d.verificationStatus === 'Pending Verification' ||
-        (left !== null && left <= 30)
-      )
-    }).length
-  }, [legalDocuments])
-
-  const maintenanceCount = vehicles.filter(
-    (v) => v.status === 'Under Maintenance' || v.status === 'Restricted – Safety Defect' || v.criticalDefectOpen,
-  ).length
-
-  const activeOnTripsCount = vehicles.filter(
-    (v) => v.status === 'On Trip' || v.status === 'Assigned to Route',
-  ).length
-
-  const boardingEventsToday = attendanceEvents.filter(
-    (e) => e.eventDate === TODAY_ISO && e.eventType === 'Morning boarding' && e.evidenceState !== 'Missing evidence',
-  ).length
-  const arrivalEventsToday = attendanceEvents.filter(
-    (e) => e.eventDate === TODAY_ISO && e.eventType === 'Arrival at school' && e.evidenceState !== 'Missing evidence',
-  ).length
-  const boardingPct = students.length ? Math.round((boardingEventsToday / students.length) * 100) : 0
-  const arrivalPct = students.length ? Math.round((arrivalEventsToday / students.length) * 100) : 0
-
-  const fleetData = [
-    { name: 'Active', value: activeOnTripsCount + vehicles.filter((v) => v.status === 'Available').length },
-    { name: 'Restricted', value: vehicles.filter((v) => v.status.startsWith('Restricted')).length },
-    { name: 'Service', value: vehicles.filter((v) => v.status === 'Under Maintenance' || v.status === 'Out of Service').length },
-  ]
 
   // Dynamic Alerts Requiring Attention
   const attentionAlerts = useMemo(() => {
@@ -364,23 +367,28 @@ function SchoolDashboardInner() {
   const tableRows = useMemo<OperationsRow[]>(() => {
     switch (effectivePage) {
       case 'Students':
-        return students.map((s) => {
-          const bus = vehicles.find((v) => v.id === s.assignedVehicleId)
-          return {
-            student: s.fullName,
-            studentId: s.admissionNumber,
-            class: s.className,
-            route: `${s.routeCode} · ${s.assignedStop}`,
-            bus: bus?.registrationNumber ?? '—',
-            guardian: `${s.guardianName} (${s.guardianPhone})`,
-            status: s.status,
-          }
-        })
+        return students
+          .filter((s) => activeBranch === 'All campuses' || s.branch === activeBranch)
+          .map((s) => {
+            const bus = vehicles.find((v) => v.id === s.assignedVehicleId)
+            return {
+              _id: s.id,
+              student: s.fullName,
+              studentId: s.admissionNumber,
+              qrPass: getStudentQrToken(s),
+              class: s.className,
+              route: s.requiresTransport === false ? 'Day scholar' : `${s.routeCode} · ${s.assignedStop}`,
+              bus: s.requiresTransport === false ? 'No bus' : (bus?.registrationNumber ?? '—'),
+              guardian: `${s.guardianName} (${s.guardianPhone})`,
+              status: s.status,
+            }
+          })
       case 'Attendance':
         return attendanceEvents.map((e) => {
           const stu = students.find((s) => s.id === e.studentId)
           const bus = vehicles.find((v) => v.id === e.vehicleId)
           return {
+            _id: e.id,
             student: stu?.fullName ?? e.studentId,
             date: e.eventDate,
             stage: e.eventType,
@@ -392,6 +400,7 @@ function SchoolDashboardInner() {
         })
       case 'Staff':
         return staffMembers.map((m) => ({
+          _id: m.id,
           staff: m.fullName,
           staffId: m.staffNumber,
           department: m.department,
@@ -404,6 +413,7 @@ function SchoolDashboardInner() {
           const bus = vehicles.find((v) => v.id === t.vehicleId)
           const drv = drivers.find((d) => d.id === t.driverId)
           return {
+            _id: t.id,
             trip: t.name,
             date: t.date,
             vehicle: bus?.registrationNumber ?? t.vehicleId,
@@ -418,6 +428,7 @@ function SchoolDashboardInner() {
         return inspections.map((ins) => {
           const bus = vehicles.find((v) => v.id === ins.vehicleId)
           return {
+            _id: ins.id,
             vehicle: bus?.registrationNumber ?? ins.vehicleId,
             inspector: ins.inspectorName,
             date: `${ins.date} ${ins.time}`,
@@ -430,6 +441,7 @@ function SchoolDashboardInner() {
         return repairs.map((r) => {
           const bus = vehicles.find((v) => v.id === r.vehicleId)
           return {
+            _id: r.id,
             job: r.jobCode,
             vehicle: bus?.registrationNumber ?? r.vehicleId,
             priority: r.priority,
@@ -441,6 +453,7 @@ function SchoolDashboardInner() {
         })
       case 'Inventory':
         return inventory.map((p) => ({
+          _id: p.id,
           part: p.name,
           code: p.code,
           category: p.category,
@@ -454,6 +467,7 @@ function SchoolDashboardInner() {
         return expenses.map((e) => {
           const bus = vehicles.find((v) => v.id === e.vehicleId)
           return {
+            _id: e.id,
             date: e.date,
             vehicle: bus?.registrationNumber ?? e.vehicleId,
             category: e.category,
@@ -469,6 +483,7 @@ function SchoolDashboardInner() {
           reg.studentIds.map((stuId) => {
             const stu = students.find((s) => s.id === stuId)
             return {
+              _id: `${reg.id}::${stuId}`,
               class: reg.className,
               session: reg.sessionLabel,
               date: reg.date,
@@ -481,11 +496,11 @@ function SchoolDashboardInner() {
         )
       case 'Reports':
         return [
-          { report: 'Fleet legal compliance & expiry register', category: 'Compliance', period: 'Current', records: `${legalDocuments.length} docs`, format: 'CSV · PDF', status: 'Ready' },
-          { report: 'Student transport boarding & arrival evidence', category: 'Transport Evidence', period: 'Day / Week / Month / Year', records: `${attendanceEvents.length} events`, format: 'CSV · PDF', status: 'Ready' },
-          { report: 'Bus operating costs, fuel km/L & budget report', category: 'Finance', period: 'December 2026', records: `${expenses.length} entries`, format: 'CSV · Excel', status: 'Ready' },
-          { report: 'Driver licence, punctuality & speed alert log', category: 'Drivers', period: 'December 2026', records: `${drivers.length} drivers`, format: 'CSV · PDF', status: 'Ready' },
-          { report: 'Document attachments & system audit trail', category: 'Governance', period: 'All time', records: `${attachments.length} files`, format: 'CSV', status: 'Ready' },
+          { _id: 'rep-compliance', report: 'Fleet legal compliance & expiry register', category: 'Compliance', period: 'Current', records: `${legalDocuments.length} docs`, format: 'CSV · PDF', status: 'Ready' },
+          { _id: 'rep-evidence', report: 'Student transport boarding & arrival evidence', category: 'Transport Evidence', period: 'Day / Week / Month / Year', records: `${attendanceEvents.length} events`, format: 'CSV · PDF', status: 'Ready' },
+          { _id: 'rep-finance', report: 'Bus operating costs, fuel km/L & budget report', category: 'Finance', period: 'December 2026', records: `${expenses.length} entries`, format: 'CSV · Excel', status: 'Ready' },
+          { _id: 'rep-drivers', report: 'Driver licence, punctuality & speed alert log', category: 'Drivers', period: 'December 2026', records: `${drivers.length} drivers`, format: 'CSV · PDF', status: 'Ready' },
+          { _id: 'rep-governance', report: 'Document attachments & system audit trail', category: 'Governance', period: 'All time', records: `${attachments.length} files`, format: 'CSV', status: 'Ready' },
         ]
       default:
         return []
@@ -494,6 +509,7 @@ function SchoolDashboardInner() {
 
   const supplierRows = useMemo<OperationsRow[]>(() => {
     return suppliers.map((s) => ({
+      _id: s.id,
       supplier: s.name,
       code: s.supplierCode,
       category: s.category,
@@ -506,16 +522,220 @@ function SchoolDashboardInner() {
   }, [suppliers])
 
   const copy = pageCopy[effectivePage]
-  const formSpec = getRecordFormSpec(formPage)
+  const formSpec = getRecordFormSpec(formPage, Boolean(editTarget))
+
+  const getEditInitialValues = (page: string, id: string): Record<string, string | number | undefined> => {
+    if (page === 'Students') {
+      const s = students.find((x) => x.id === id)
+      if (!s) return {}
+      return {
+        student: s.fullName,
+        studentId: s.admissionNumber,
+        class: s.className,
+        academicYear: s.academicYear,
+        branch: s.branch,
+        route: s.routeCode,
+        boardingPoint: s.assignedStop,
+        bus: s.assignedVehicleId,
+        parentId: s.parentId,
+        guardian: s.guardianName,
+        relationship: s.relationship,
+        guardianPhone: s.guardianPhone,
+        guardianEmail: s.guardianEmail,
+        notificationPreference: s.notificationChannels[0] ?? 'SMS',
+        status: s.status,
+      }
+    }
+    if (page === 'Attendance') {
+      const evt = attendanceEvents.find((x) => x.id === id)
+      if (!evt) return {}
+      return {
+        correctedState: evt.evidenceState === 'Missing evidence' ? 'Verified' : evt.evidenceState,
+        correctedTime: evt.timestamp,
+        reason: evt.manualReason ?? '',
+      }
+    }
+    if (page === 'Staff') {
+      const m = staffMembers.find((x) => x.id === id)
+      if (!m) return {}
+      return {
+        staff: m.fullName,
+        staffId: m.staffNumber,
+        phone: m.phone,
+        email: m.email,
+        branch: m.branch,
+        department: m.department,
+        role: m.role,
+        status: m.status,
+      }
+    }
+    if (page === 'Trips & routes') {
+      const t = trips.find((x) => x.id === id)
+      if (!t) return {}
+      return {
+        trip: t.name,
+        routeCode: t.routeCode,
+        direction: t.direction,
+        serviceDate: t.date,
+        departure: t.scheduledDeparture,
+        vehicleId: t.vehicleId,
+        driverId: t.driverId,
+        attendant: t.attendantName,
+        studentCount: t.expectedStudents,
+        distanceKm: t.distanceKm,
+        status: t.status,
+        actualStart: t.actualStart,
+        actualArrival: t.actualArrival,
+      }
+    }
+    if (page === 'Inspections') {
+      const ins = inspections.find((x) => x.id === id)
+      if (!ins) return {}
+      return {
+        vehicleId: ins.vehicleId,
+        inspector: ins.inspectorName,
+        date: ins.date,
+        time: ins.time,
+        mileage: ins.odometerKm,
+        passedItems: ins.passedItems,
+        result: ins.result,
+        defectNotes: ins.defectNotes,
+      }
+    }
+    if (page === 'Repairs') {
+      const r = repairs.find((x) => x.id === id)
+      if (!r) return {}
+      return {
+        job: r.jobCode,
+        vehicleId: r.vehicleId,
+        date: r.reportedAt,
+        priority: r.priority,
+        supplierId: r.supplierId,
+        estimatedCost: r.estimatedCostTzs,
+        actualCost: r.actualCostTzs ?? 0,
+        status: r.status,
+        issue: r.issue,
+      }
+    }
+    if (page === 'Inventory') {
+      const p = inventory.find((x) => x.id === id)
+      if (!p) return {}
+      return {
+        part: p.name,
+        code: p.code,
+        category: p.category,
+        unit: p.unit,
+        quantity: p.stock,
+        minimum: p.minimum,
+        unitCost: p.unitCostTzs,
+        supplierId: p.supplierId,
+      }
+    }
+    if (page === 'Suppliers') {
+      const sup = suppliers.find((x) => x.id === id)
+      if (!sup) return {}
+      return {
+        name: sup.name,
+        supplierCode: sup.supplierCode,
+        category: sup.category,
+        status: sup.status,
+        contactPerson: sup.contactPerson,
+        phone: sup.phone,
+        email: sup.email,
+        tinNumber: sup.tinNumber,
+        vrnNumber: sup.vrnNumber,
+        paymentTerms: sup.paymentTerms,
+        address: sup.address,
+        city: sup.city,
+        bankOrMpesaDetails: sup.bankOrMpesaDetails,
+        notes: sup.notes,
+      }
+    }
+    if (page === 'Fuel & costs') {
+      const e = expenses.find((x) => x.id === id)
+      if (!e) return {}
+      return {
+        date: e.date,
+        vehicleId: e.vehicleId,
+        category: e.category,
+        amount: e.amountTzs,
+        quantity: e.litres,
+        odometer: e.odometerKm,
+        reference: e.reference,
+        recordedBy: e.responsiblePerson,
+        approvalStatus: e.approvalStatus,
+        supplierId: e.supplierId,
+        notes: e.description,
+      }
+    }
+    return {}
+  }
 
   const openAction = (action: string, targetFormPage?: string) => {
+    setEditTarget(null)
     setFormPage(targetFormPage ?? (effectivePage === 'Overview' ? 'Students' : effectivePage))
     setQuickAction(action)
     setModalOpen(true)
   }
 
+  const openEditModal = (targetPage: string, id: string) => {
+    if (!canEditModule(targetPage)) {
+      toast.error(`Your role (${activeRole}) does not have permission to edit ${targetPage} records.`)
+      return
+    }
+    setFormPage(targetPage)
+    setEditTarget({ page: targetPage, id })
+    setQuickAction(`Edit ${targetPage}`)
+    setModalOpen(true)
+  }
+
+  const openDeleteConfirm = (targetPage: string, id: string, label: string) => {
+    if (!canDeleteModule(targetPage)) {
+      toast.error(`Your role (${activeRole}) does not have permission to delete ${targetPage} records.`)
+      return
+    }
+    setDeleteTarget({ page: targetPage, id, label })
+  }
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return
+    const { page, id, label } = deleteTarget
+    if (page === 'Students') {
+      deleteStudent(id)
+    } else if (page === 'Attendance') {
+      deleteAttendanceEvent(id)
+    } else if (page === 'Staff') {
+      const res = deleteStaffMember(id)
+      if (!res.ok) {
+        toast.error(res.error)
+        return
+      }
+    } else if (page === 'Trips & routes') {
+      deleteTrip(id)
+    } else if (page === 'Inspections') {
+      deleteInspection(id)
+    } else if (page === 'Repairs') {
+      deleteRepair(id)
+    } else if (page === 'Inventory') {
+      deleteInventoryPart(id)
+    } else if (page === 'Suppliers') {
+      deleteSupplier(id)
+    } else if (page === 'Fuel & costs') {
+      deleteExpense(id)
+    }
+    setDeleteTarget(null)
+    if (detailTarget?.id === id && detailTarget?.page === page) {
+      setDetailTarget(null)
+    }
+    toast.success(`Deleted ${label}.`)
+  }
+
   const saveAction = (data: FormData) => {
-    const val = (k: string, fb = '') => String(data.get(k) ?? '').trim() || fb
+    const val = (k: string, fb = '') => {
+      const raw = data.get(k)
+      const str = typeof raw === 'string' ? raw.trim() : ''
+      return str || fb
+    }
     const detectFormat = (fileName: string) => {
       const lower = fileName.toLowerCase()
       if (lower.endsWith('.jpg')) return 'JPG' as const
@@ -524,44 +744,71 @@ function SchoolDashboardInner() {
       return 'PDF' as const
     }
 
+    const isEditing = Boolean(editTarget && editTarget.page === formPage)
+    const editId = editTarget?.id ?? ''
+
     if (formPage === 'Students') {
       const routeCode = val('route', routes[0]?.code ?? 'R-04')
       const busId = val('bus')
       const matchedBus = vehicles.find((v) => v.id === busId) ?? vehicles.find((v) => v.assignedRouteCode === routeCode) ?? vehicles[0]
       const pref = val('notificationPreference', 'SMS') as 'SMS' | 'WhatsApp' | 'Email' | 'Push'
-      addStudent({
+      const stopVal = val('boardingPoint', 'Mbezi Mwisho')
+      const existingStu = isEditing ? students.find((s) => s.id === editId) : undefined
+      const payload = {
         admissionNumber: val('studentId', `GD-2026-0${students.length + 315}`),
         fullName: val('student', 'New Student'),
         className: val('class', 'Standard 4A'),
         academicYear: val('academicYear', '2026'),
         branch: val('branch', activeBranch === 'All campuses' ? 'Main Campus' : activeBranch),
+        requiresTransport: true,
         routeCode,
-        assignedStop: val('boardingPoint', 'Mbezi Mwisho'),
+        assignedStop: stopVal,
+        pickupStop: stopVal,
+        dropoffStop: existingStu?.dropoffStop && existingStu.routeCode === routeCode ? existingStu.dropoffStop : stopVal,
         assignedVehicleId: matchedBus?.id ?? 'veh-001',
         parentId: val('parentId', 'par-001'),
         guardianName: val('guardian', 'Guardian'),
         guardianPhone: val('guardianPhone', '+255 7XX XXX XXX'),
         guardianEmail: val('guardianEmail', 'parent@example.com'),
         relationship: val('relationship', 'Parent'),
-        notificationChannels: [pref],
-        status: (val('status', 'Active') as 'Active' | 'Pending' | 'Inactive'),
-      })
-      toast.success('Student linked to route and transport roster.')
-    } else if (formPage === 'Attendance') {
-      const res = recordBusAttendanceEvent({
-        studentId: val('studentId', students[0]?.id ?? ''),
-        tripId: val('tripId', trips[0]?.id ?? ''),
-        eventType: val('eventType', 'Morning boarding') as TransportEventType,
-        method: val('method', 'QR scan') === 'Manual list' ? 'Manual list' : 'QR scan',
-        manualReason: val('manualReason') || undefined,
-        recorderName: val('recorderName', 'Rehema Peter'),
-        deviceId: 'TAB-BUS01-A',
-      })
-      if (!res.ok) {
-        toast.error(res.message)
-        return
+        notificationChannels: existingStu
+          ? Array.from(new Set([pref, ...existingStu.notificationChannels]))
+          : [pref],
+        status: (val('status', 'Active') as Student['status']),
       }
-      toast.success(res.message)
+      if (isEditing) {
+        updateStudent(editId, payload)
+        toast.success(`Updated student record for ${payload.fullName}.`)
+      } else {
+        const createdStu = addStudent(payload)
+        toast.success('Student linked to route and QR Bus Pass generated.')
+        setQrCardStudentId(createdStu.id)
+      }
+    } else if (formPage === 'Attendance') {
+      if (isEditing) {
+        addAttendanceCorrection({
+          originalEventId: editId,
+          correctedState: val('correctedState', 'Verified'),
+          correctedTime: val('correctedTime', '07:15'),
+          reason: val('reason', 'Authorised supervisor review'),
+        })
+        toast.success('Linked attendance correction logged with original evidence preserved.')
+      } else {
+        const res = recordBusAttendanceEvent({
+          studentId: val('studentId', students[0]?.id ?? ''),
+          tripId: val('tripId', trips[0]?.id ?? ''),
+          eventType: val('eventType', 'Morning boarding') as TransportEventType,
+          method: val('method', 'QR scan') === 'Manual list' ? 'Manual list' : 'QR scan',
+          manualReason: val('manualReason') || undefined,
+          recorderName: val('recorderName', 'Rehema Peter'),
+          deviceId: 'TAB-BUS01-A',
+        })
+        if (!res.ok) {
+          toast.error(res.message)
+          return
+        }
+        toast.success(res.message)
+      }
     } else if (formPage === 'Staff') {
       const fullName = val('staff', 'New Staff Member')
       const staffNumber = val('staffId', `STF-0${staffMembers.length + 1}`).toUpperCase()
@@ -572,82 +819,110 @@ function SchoolDashboardInner() {
       const role = val('role', 'Teacher') as UserRole
       const status = val('status', 'Active') as StaffMember['status']
 
-      let linkedDriverId: string | undefined
-      if (role === 'Driver') {
-        const createdDriver = addDriver({
+      if (isEditing) {
+        updateStaffMember(editId, {
           staffNumber,
           fullName,
-          phone,
           email,
+          phone,
+          department,
+          role,
           branch,
-          residentialAddress: 'Dar es Salaam',
-          emergencyContactName: 'Emergency contact',
-          emergencyContactPhone: phone,
-          employmentStatus: status === 'On leave' ? 'On Leave' : status === 'Suspended' ? 'Suspended' : 'Active',
-          employmentDate: TODAY_ISO,
-          assignedVehicleId: null,
-          assignedRouteCode: null,
-          punctualityPct: 100,
-          attendancePct: 100,
-          tripsCompletedMonth: 0,
-          safetyScore: 100,
+          status,
         })
-        linkedDriverId = createdDriver.id
-        const licenceNumber = val('licenceNumber')
-        if (licenceNumber) {
-          addDriverQualification({
-            driverId: createdDriver.id,
-            title: `Tanzania Driving Licence (${val('licenceClass', 'C1 · PSV')})`,
-            type: 'Driving Licence',
-            referenceNumber: licenceNumber,
-            licenceClass: val('licenceClass', 'C1 · PSV'),
-            issuingAuthority: 'Tanzania Police Traffic / TRA',
-            issueDate: TODAY_ISO,
-            expiryDate: val('licenceExpiry', '2028-12-12'),
-            verificationStatus: 'Pending Verification',
+        toast.success(`Updated staff profile for ${fullName}.`)
+      } else {
+        let linkedDriverId: string | undefined
+        if (role === 'Driver') {
+          const createdDriver = addDriver({
+            staffNumber,
+            fullName,
+            phone,
+            email,
+            branch,
+            residentialAddress: 'Dar es Salaam',
+            emergencyContactName: 'Emergency contact',
+            emergencyContactPhone: phone,
+            employmentStatus: status === 'On leave' ? 'On Leave' : status === 'Suspended' ? 'Suspended' : 'Active',
+            employmentDate: TODAY_ISO,
+            assignedVehicleId: null,
+            assignedRouteCode: null,
+            punctualityPct: 100,
+            attendancePct: 100,
+            tripsCompletedMonth: 0,
+            safetyScore: 100,
           })
+          linkedDriverId = createdDriver.id
+          const licenceNumber = val('licenceNumber')
+          if (licenceNumber) {
+            addDriverQualification({
+              driverId: createdDriver.id,
+              title: `Tanzania Driving Licence (${val('licenceClass', 'C1 · PSV')})`,
+              type: 'Driving Licence',
+              referenceNumber: licenceNumber,
+              licenceClass: val('licenceClass', 'C1 · PSV'),
+              issuingAuthority: 'Tanzania Police Traffic / TRA',
+              issueDate: TODAY_ISO,
+              expiryDate: val('licenceExpiry', '2028-12-12'),
+              verificationStatus: 'Pending Verification',
+            })
+          }
         }
-      }
 
-      addStaffMember({
-        staffNumber,
-        fullName,
-        email,
-        phone,
-        department,
-        role,
-        branch,
-        status,
-        linkedDriverId,
-      })
-      toast.success(
-        role === 'Driver'
-          ? `${fullName} added to Staff and Driver Management.`
-          : `${fullName} added to Staff directory.`,
-      )
+        addStaffMember({
+          staffNumber,
+          fullName,
+          email,
+          phone,
+          department,
+          role,
+          branch,
+          status,
+          linkedDriverId,
+        })
+        toast.success(
+          role === 'Driver'
+            ? `${fullName} added to Staff and Driver Management.`
+            : `${fullName} added to Staff directory.`,
+        )
+      }
     } else if (formPage === 'Trips & routes') {
       const vehicleId = val('vehicleId', vehicles[0]?.id ?? 'veh-001')
       const bus = vehicles.find((v) => v.id === vehicleId) ?? vehicles[0]
       const routeCode = val('routeCode', bus?.assignedRouteCode ?? 'R-04')
       const routeObj = routes.find((r) => r.code === routeCode)
-      const res = addTrip({
+      const payload = {
         name: val('trip', `Trip · ${routeCode}`),
         routeCode,
-        direction: val('direction', 'Morning pickup') === 'Afternoon return' ? 'Afternoon return' : 'Morning pickup',
+        direction: (val('direction', 'Morning pickup') === 'Afternoon return' ? 'Afternoon return' : 'Morning pickup') as 'Morning pickup' | 'Afternoon return',
         date: val('serviceDate', TODAY_ISO),
         vehicleId: bus?.id ?? vehicleId,
         driverId: val('driverId', bus?.assignedDriverId ?? drivers[0]?.id ?? 'drv-001'),
         attendantName: val('attendant', 'Rehema Peter'),
         scheduledDeparture: val('departure', '06:30'),
-        status: 'Scheduled',
         expectedStudents: Number(val('studentCount', '24')) || 24,
         distanceKm: Number(val('distanceKm', String(routeObj?.distanceKm ?? 18))) || 18,
-      })
-      if (!res.ok) {
-        toast.error(res.error)
-        return
       }
-      toast.success('Trip created and scheduled.')
+      if (isEditing) {
+        const res = updateTrip(editId, {
+          ...payload,
+          status: val('status', 'Scheduled') as 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled',
+          actualStart: val('actualStart') || undefined,
+          actualArrival: val('actualArrival') || undefined,
+        })
+        if (!res.ok) {
+          toast.error(res.error)
+          return
+        }
+        toast.success(`Updated trip ${payload.name}.`)
+      } else {
+        const res = addTrip({ ...payload, status: 'Scheduled' })
+        if (!res.ok) {
+          toast.error(res.error)
+          return
+        }
+        toast.success('Trip created and scheduled.')
+      }
     } else if (formPage === 'Inspections') {
       const vehicleId = val('vehicleId', vehicles[0]?.id ?? 'veh-001')
       const bus = vehicles.find((v) => v.id === vehicleId) ?? vehicles[0]
@@ -655,7 +930,9 @@ function SchoolDashboardInner() {
         'brakes', 'tyres', 'steering', 'headlights', 'indicators',
         'seat_belts', 'emergency_exit', 'first_aid_kit', 'fire_extinguisher', 'oil_and_coolant',
       ]
-      const passedItems = checklistKeys.filter((k) => val(k, 'Good') === 'Good').length
+      const passedItems = isEditing
+        ? Math.min(10, Math.max(0, Number(val('passedItems', '10')) || 0))
+        : checklistKeys.filter((k) => val(k, 'Good') === 'Good').length
       const selectedResult = val('result', 'Good') as 'Good' | 'Defect' | 'Restricted'
       const result = passedItems < 10 && selectedResult === 'Good' ? 'Defect' : selectedResult
       const evidenceName = val('evidenceFileName')
@@ -668,13 +945,15 @@ function SchoolDashboardInner() {
           category: 'Inspection',
           fileName: evidenceName,
           fileFormat: detectFormat(evidenceName),
-          fileSizeKb: 420,
+          fileSizeKb: Number(val('evidenceFile__sizeKb', '420')) || 420,
+          mimeType: val('evidenceFile__mime') || undefined,
+          dataUrl: val('evidenceFile__dataUrl') || undefined,
           referenceNumber: `INS-${TODAY_ISO}`,
           issueDate: val('date', TODAY_ISO),
           uploadedBy: val('inspector', 'Driver'),
         })
       }
-      addInspection({
+      const payload = {
         vehicleId: bus?.id ?? vehicleId,
         driverId: bus?.assignedDriverId ?? 'drv-001',
         inspectorName: val('inspector', 'Driver'),
@@ -685,12 +964,18 @@ function SchoolDashboardInner() {
         totalItems: 10,
         result,
         defectNotes: val('defectNotes') || undefined,
-      })
-      toast.success(
-        result === 'Good'
-          ? `Pre-trip inspection passed (${passedItems}/10).`
-          : `Defect logged (${passedItems}/10 passed); bus restricted from dispatch.`,
-      )
+      }
+      if (isEditing) {
+        updateInspection(editId, payload)
+        toast.success(`Updated inspection record (${passedItems}/10 · ${result}).`)
+      } else {
+        addInspection(payload)
+        toast.success(
+          result === 'Good'
+            ? `Pre-trip inspection passed (${passedItems}/10).`
+            : `Defect logged (${passedItems}/10 passed); bus restricted from dispatch.`,
+        )
+      }
     }
 
     const resolveSupplierFromForm = (defaultCat: SupplierCategory): { supplierId?: string; supplierName?: string } => {
@@ -735,14 +1020,16 @@ function SchoolDashboardInner() {
           category: 'Maintenance',
           fileName: evidenceName,
           fileFormat: detectFormat(evidenceName),
-          fileSizeKb: 480,
+          fileSizeKb: Number(val('evidenceFile__sizeKb', '480')) || 480,
+          mimeType: val('evidenceFile__mime') || undefined,
+          dataUrl: val('evidenceFile__dataUrl') || undefined,
           referenceNumber: jobCode,
           issueDate: val('date', TODAY_ISO),
           uploadedBy: activeRole,
         })
         attachmentId = att.id
       }
-      addRepair({
+      const payload = {
         jobCode,
         vehicleId: bus?.id ?? vehicleId,
         issue: val('issue', 'Mechanical check'),
@@ -753,33 +1040,65 @@ function SchoolDashboardInner() {
         actualCostTzs: Number(val('actualCost', '0')) || 0,
         reportedAt: val('date', TODAY_ISO),
         status: val('status', 'Reported') as RepairJob['status'],
-        attachmentId,
-      })
-      toast.success(`Repair job ${jobCode} logged.`)
+        ...(attachmentId ? { attachmentId } : {}),
+      }
+      if (isEditing) {
+        updateRepair(editId, payload)
+        toast.success(`Updated repair job ${jobCode}.`)
+      } else {
+        addRepair(payload)
+        toast.success(`Repair job ${jobCode} logged.`)
+      }
     } else if (formPage === 'Inventory') {
       const { supplierId, supplierName } = resolveSupplierFromForm('Spare parts')
-      addInventoryPart(
-        {
-          code: val('code', `PRT-${inventory.length + 10}`).toUpperCase(),
-          name: val('part', 'Spare part'),
-          category: val('category', 'Other'),
-          stock: Number(val('quantity', '1')) || 1,
-          minimum: Number(val('minimum', '2')) || 2,
-          unit: val('unit', 'pcs'),
-          unitCostTzs: Number(val('unitCost', '10000')) || 10000,
-          supplierId,
-          supplierName,
-        },
-        {
-          supplier: supplierName,
-          reference: val('reference'),
-          receivedDate: val('receivedDate', TODAY_ISO),
-        },
-      )
-      toast.success(`Inventory stock receipt logged${supplierName ? ` from ${supplierName}` : ''}.`)
+      const payload = {
+        code: val('code', `PRT-${inventory.length + 10}`).toUpperCase(),
+        name: val('part', 'Spare part'),
+        category: val('category', 'Other'),
+        stock: Number(val('quantity', '0')) || 0,
+        minimum: Number(val('minimum', '2')) || 0,
+        unit: val('unit', 'pcs'),
+        unitCostTzs: Number(val('unitCost', '10000')) || 10000,
+        supplierId,
+        supplierName,
+      }
+      if (isEditing) {
+        updateInventoryPart(editId, payload)
+        toast.success(`Updated stock item ${payload.name}.`)
+      } else {
+        addInventoryPart(
+          { ...payload, stock: Number(val('quantity', '1')) || 1 },
+          {
+            supplier: supplierName,
+            reference: val('reference'),
+            receivedDate: val('receivedDate', TODAY_ISO),
+          },
+        )
+        toast.success(`Inventory stock receipt logged${supplierName ? ` from ${supplierName}` : ''}.`)
+      }
     } else if (formPage === 'Suppliers') {
-      const { supplierName } = resolveSupplierFromForm('Spare parts')
-      toast.success(`Supplier ${supplierName ?? ''} added to directory.`)
+      if (isEditing) {
+        updateSupplier(editId, {
+          name: val('name', 'Supplier'),
+          supplierCode: val('supplierCode').toUpperCase(),
+          category: val('category', 'Spare parts') as SupplierCategory,
+          status: val('status', 'Active') as Supplier['status'],
+          contactPerson: val('contactPerson'),
+          phone: val('phone'),
+          email: val('email'),
+          tinNumber: val('tinNumber'),
+          vrnNumber: val('vrnNumber') || undefined,
+          paymentTerms: val('paymentTerms', 'Net 30') as SupplierPaymentTerms,
+          address: val('address'),
+          city: val('city', 'Dar es Salaam'),
+          bankOrMpesaDetails: val('bankOrMpesaDetails') || undefined,
+          notes: val('notes') || undefined,
+        })
+        toast.success(`Updated supplier ${val('name')}.`)
+      } else {
+        const { supplierName } = resolveSupplierFromForm('Spare parts')
+        toast.success(`Supplier ${supplierName ?? ''} added to directory.`)
+      }
     } else if (formPage === 'Fuel & costs') {
       const vehicleId = val('vehicleId', vehicles[0]?.id ?? 'veh-001')
       const bus = vehicles.find((v) => v.id === vehicleId) ?? vehicles[0]
@@ -799,14 +1118,16 @@ function SchoolDashboardInner() {
           category,
           fileName: receiptName,
           fileFormat: detectFormat(receiptName),
-          fileSizeKb: 390,
+          fileSizeKb: Number(val('receiptFile__sizeKb', '390')) || 390,
+          mimeType: val('receiptFile__mime') || undefined,
+          dataUrl: val('receiptFile__dataUrl') || undefined,
           referenceNumber: reference,
           issueDate: val('date', TODAY_ISO),
           uploadedBy: val('recordedBy', activeRole),
         })
         attachmentId = att.id
       }
-      addExpense({
+      const payload = {
         vehicleId: bus?.id ?? vehicleId,
         date: val('date', TODAY_ISO),
         category,
@@ -820,11 +1141,111 @@ function SchoolDashboardInner() {
         supplierId,
         supplierName,
         approvalStatus: val('approvalStatus', 'Pending') as 'Pending' | 'Approved' | 'Rejected',
-        attachmentId,
-      })
-      toast.success(`${category} expense (${formatTzs(amountTzs)}) saved.`)
+        ...(attachmentId ? { attachmentId } : {}),
+      }
+      if (isEditing) {
+        updateExpense(editId, payload)
+        toast.success(`Updated ${category} expense (${formatTzs(amountTzs)}).`)
+      } else {
+        addExpense(payload)
+        toast.success(`${category} expense (${formatTzs(amountTzs)}) saved.`)
+      }
     }
     setModalOpen(false)
+    setEditTarget(null)
+  }
+
+  const downloadCsv = (filename: string, rawRows: Record<string, string | number | undefined>[]) => {
+    if (rawRows.length === 0) {
+      toast.info('No rows available to export.')
+      return
+    }
+    const headers = Object.keys(rawRows[0]).filter((k) => !k.startsWith('_'))
+    const csv = [
+      headers.join(','),
+      ...rawRows.map((row) => headers.map((h) => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(',')),
+    ].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+    toast.success(`Downloaded ${filename}.`)
+  }
+
+  const exportReportById = (reportId: string) => {
+    if (reportId === 'rep-compliance') {
+      downloadCsv(
+        'go-drop-fleet-compliance-register.csv',
+        legalDocuments.map((d) => ({
+          vehicle: vehicles.find((v) => v.id === d.vehicleId)?.registrationNumber ?? d.vehicleId,
+          document: d.title,
+          category: d.category,
+          authority: d.issuingAuthority,
+          reference: d.referenceNumber,
+          issueDate: d.issueDate,
+          expiryDate: d.expiryDate,
+          status: d.verificationStatus,
+        })),
+      )
+    } else if (reportId === 'rep-evidence') {
+      downloadCsv(
+        'go-drop-student-transport-evidence.csv',
+        attendanceEvents.map((e) => ({
+          student: students.find((s) => s.id === e.studentId)?.fullName ?? e.studentId,
+          date: e.eventDate,
+          stage: e.eventType,
+          time: e.timestamp,
+          method: e.method,
+          recorder: e.recorderName,
+          state: e.evidenceState,
+        })),
+      )
+    } else if (reportId === 'rep-finance') {
+      downloadCsv(
+        'go-drop-operating-costs-report.csv',
+        expenses.map((e) => ({
+          date: e.date,
+          vehicle: vehicles.find((v) => v.id === e.vehicleId)?.registrationNumber ?? e.vehicleId,
+          category: e.category,
+          supplier: e.supplierName ?? '—',
+          amountTzs: e.amountTzs,
+          litres: e.litres ?? '',
+          reference: e.reference,
+          approvalStatus: e.approvalStatus,
+        })),
+      )
+    } else if (reportId === 'rep-drivers') {
+      downloadCsv(
+        'go-drop-driver-safety-and-licences.csv',
+        drivers.map((d) => ({
+          staffNumber: d.staffNumber,
+          fullName: d.fullName,
+          branch: d.branch,
+          route: d.assignedRouteCode ?? '—',
+          licenceStatus: getDriverEligibility(d.id).licenceStatus,
+          punctualityPct: d.punctualityPct,
+          safetyScore: d.safetyScore,
+          status: d.employmentStatus,
+        })),
+      )
+    } else {
+      downloadCsv(
+        'go-drop-documents-vault.csv',
+        attachments.map((a) => ({
+          fileName: a.fileName,
+          entityType: a.entityType,
+          entityLabel: a.entityLabel,
+          category: a.category,
+          reference: a.referenceNumber,
+          uploadedAt: a.uploadedAt,
+          expiryDate: a.expiryDate ?? '—',
+          status: a.verificationStatus,
+        })),
+      )
+    }
   }
 
   const exportCurrentCsv = () => {
@@ -832,19 +1253,7 @@ function SchoolDashboardInner() {
       toast.info('Open a module table or Student Transport Reports to export.')
       return
     }
-    const headers = Object.keys(tableRows[0])
-    const csv = [
-      headers.join(','),
-      ...tableRows.map((row) => headers.map((h) => `"${String(row[h] ?? '').replace(/"/g, '""')}"`).join(',')),
-    ].join('\n')
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `go-drop-${effectivePage.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`
-    a.click()
-    URL.revokeObjectURL(url)
-    toast.success(`Exported ${effectivePage} CSV.`)
+    downloadCsv(`go-drop-${effectivePage.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`, tableRows)
   }
 
   const navBadgeFor = (name: string): string | undefined => {
@@ -866,49 +1275,6 @@ function SchoolDashboardInner() {
     }
     return undefined
   }
-
-  const statCards = [
-    {
-      title: 'Total buses',
-      value: String(filteredOverviewBuses.length),
-      note: `${activeOnTripsCount} active on trips / routes`,
-      trend: 'View fleet',
-      icon: Bus,
-      fill: Math.round((activeOnTripsCount / Math.max(1, filteredOverviewBuses.length)) * 100),
-      tone: 'green',
-      onClick: () => setActivePage('Fleet'),
-    },
-    {
-      title: 'GPS connected',
-      value: `${gpsDevices.filter((g) => g.connectivity === 'Connected').length} / ${vehicles.length}`,
-      note: `${gpsDevices.filter((g) => g.connectivity !== 'Connected').length} tracker(s) unavailable`,
-      trend: 'Live telemetry',
-      icon: Radio,
-      fill: Math.round((gpsDevices.filter((g) => g.connectivity === 'Connected').length / Math.max(1, vehicles.length)) * 100),
-      tone: 'blue',
-      onClick: () => setActivePage('GPS & Speed'),
-    },
-    {
-      title: 'Legal documents due',
-      value: String(legalDocsDueCount),
-      note: 'Expired, pending or expiring ≤30d',
-      trend: 'Review compliance',
-      icon: FileCheck2,
-      fill: Math.max(15, 100 - legalDocsDueCount * 15),
-      tone: 'orange',
-      onClick: () => setActivePage('Documents'),
-    },
-    {
-      title: 'Maintenance & defects',
-      value: String(maintenanceCount),
-      note: `${repairs.filter((r) => r.status !== 'Cleared').length} open repair jobs`,
-      trend: 'Workshop queue',
-      icon: Wrench,
-      fill: Math.max(20, maintenanceCount * 30),
-      tone: 'violet',
-      onClick: () => setActivePage('Repairs'),
-    },
-  ]
 
   return (
     <TooltipProvider>
@@ -1059,7 +1425,7 @@ function SchoolDashboardInner() {
           </div>
         </aside>
 
-        <main className="main-area">
+        <main className={cn('main-area', effectivePage === 'Live tracking' && 'flex h-dvh flex-col overflow-hidden')}>
           <header className="topbar">
             <div className="topbar-left">
               <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
@@ -1134,7 +1500,7 @@ function SchoolDashboardInner() {
           )}
 
           {effectivePage === 'Live tracking' ? (
-            <div className="h-[calc(100dvh-62px)] overflow-hidden">
+            <div className="relative min-h-0 flex-1 overflow-hidden max-[700px]:pb-[59px]">
               <LiveTrackingPage
                 onOpenBusProfile={(vehId) => {
                   setSelectedVehicleId(vehId)
@@ -1202,196 +1568,28 @@ function SchoolDashboardInner() {
                     </Select>
                   </div>
 
-                  {/* KPI Stat Cards */}
-                  <div className="stats-grid">
-                    {statCards.map((item) => (
-                      <div key={item.title}>
-                        <Card className="stat-card cursor-pointer" onClick={item.onClick}>
-                          <CardContent className="stat-content">
-                            <div className="stat-top">
-                              <span className={`stat-icon ${item.tone}`}><item.icon /></span>
-                              <span className="stat-more" aria-hidden="true"><ArrowRight /></span>
-                            </div>
-                            <div className="stat-value">{item.value}</div>
-                            <div className="stat-title">{item.title}</div>
-                            <div className="stat-bottom">
-                              <span>{item.note}</span>
-                              <span className={`stat-trend ${item.tone}`}>{item.trend}</span>
-                            </div>
-                            <Progress value={item.fill} className={`stat-progress ${item.tone}`} />
-                          </CardContent>
-                        </Card>
-                      </div>
-                    ))}
-                  </div>
-
-                  {/* Transport Evidence Monitoring + Live Fleet Map */}
-                  <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-                    <div className="lg:col-span-8">
-                      <FleetGpsMap
-                        compact
-                        onOpenLiveTracking={() => setActivePage('Live tracking')}
-                        onSelectVehicle={(id) => {
-                          setSelectedVehicleId(id)
-                          setActivePage('Fleet')
-                        }}
-                      />
-                    </div>
-
-                    <div className="flex flex-col gap-3 lg:col-span-4">
-                      <Card className="chart-card">
-                        <CardHeader className="chart-header">
-                          <div>
-                            <CardTitle>Transport monitoring</CardTitle>
-                            <p>Separate boarding &amp; arrival evidence today</p>
-                          </div>
-                          <Button variant="ghost" size="icon-sm" aria-label="Open Student evidence" onClick={() => setActivePage('Student evidence')}>
-                            <ArrowRight />
-                          </Button>
-                        </CardHeader>
-                        <CardContent className="space-y-4 pt-3">
-                          <div>
-                            <div className="mb-1 flex justify-between text-[11px]">
-                              <span className="text-[#52645e]">Student boarding evidence</span>
-                              <strong className="text-[#176f5f]">{boardingPct}%</strong>
-                            </div>
-                            <Progress value={boardingPct} />
-                            <span className="mt-1 block text-[9px] text-[#89958f]">
-                              {boardingEventsToday} of {students.length} assigned students recorded
-                            </span>
-                          </div>
-                          <div>
-                            <div className="mb-1 flex justify-between text-[11px]">
-                              <span className="text-[#52645e]">Arrival at school evidence</span>
-                              <strong className="text-[#176f5f]">{arrivalPct}%</strong>
-                            </div>
-                            <Progress value={arrivalPct} />
-                            <span className="mt-1 block text-[9px] text-[#89958f]">
-                              {arrivalEventsToday} of {students.length} arrival scans verified independently
-                            </span>
-                          </div>
-                          <Separator />
-                          <div className="flex items-center justify-between text-[10px]">
-                            <span className="text-[#76857f]">Manual fallback entries today</span>
-                            <Badge variant="secondary" className="text-[9px]">
-                              {attendanceEvents.filter((e) => e.eventDate === TODAY_ISO && e.evidenceState === 'Manual entry').length} flagged
-                            </Badge>
-                          </div>
-                          <Button variant="outline" className="fleet-link" onClick={() => setActivePage('Bus attendance')}>
-                            Open QR &amp; trip capture <ArrowRight data-icon="inline-end" />
-                          </Button>
-                        </CardContent>
-                      </Card>
-
-                      <Card className="chart-card fleet-card">
-                        <CardHeader className="chart-header">
-                          <div>
-                            <CardTitle>Fleet readiness</CardTitle>
-                            <p>Compliance &amp; safety clearance</p>
-                          </div>
-                        </CardHeader>
-                        <CardContent>
-                          <div className="fleet-visual">
-                            <div className="fleet-chart">
-                              <ResponsiveContainer width="100%" height={115} minWidth={0}>
-                                <BarChart data={fleetData} layout="vertical" margin={{ top: 4, right: 4, left: -25, bottom: 0 }}>
-                                  <XAxis type="number" hide />
-                                  <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} />
-                                  <ChartTooltip cursor={false} contentStyle={{ borderRadius: 10, borderColor: 'var(--border)', background: 'var(--card)', fontSize: 12 }} />
-                                  <Bar dataKey="value" radius={[0, 5, 5, 0]} barSize={14} fill="var(--chart-green)" />
-                                </BarChart>
-                              </ResponsiveContainer>
-                            </div>
-                            <div className="fleet-total">
-                              <Gauge />
-                              <span><strong>{vehicles.length}</strong><small>total buses</small></span>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </div>
-
-                  {/* Attendance Trend & Alerts Requiring Attention */}
-                  <div className="lower-grid">
-                    <Card className="attention-card">
-                      <CardHeader className="section-card-header">
-                        <div>
-                          <div className="title-with-icon">
-                            <span className="section-icon coral"><ShieldAlert /></span>
-                            <CardTitle>Alerts requiring attention</CardTitle>
-                            <Badge variant="secondary" className="attention-count">{attentionAlerts.length}</Badge>
-                          </div>
-                          <p>Real compliance, safety, speed and evidence exceptions</p>
-                        </div>
-                        <Button variant="ghost" size="sm" onClick={() => setActivePage('Notifications')}>
-                          View all <ArrowRight data-icon="inline-end" />
-                        </Button>
-                      </CardHeader>
-                      <CardContent className="task-list">
-                        {attentionAlerts.map((task) => (
-                          <button className="task-row" key={task.id} onClick={task.onClick}>
-                            <span className={`task-icon ${task.color}`}><ShieldAlert /></span>
-                            <span className="task-main">
-                              <strong>{task.title}</strong>
-                              <small>{task.detail}</small>
-                            </span>
-                            <Badge variant="outline" className="text-[8px]">{task.badge}</Badge>
-                            <ChevronRight className="task-arrow" />
-                          </button>
-                        ))}
-                      </CardContent>
-                    </Card>
-
-                    <Card className="chart-card attendance-chart">
-                      <CardHeader className="chart-header">
-                        <div>
-                          <CardTitle>Weekly transport attendance</CardTitle>
-                          <p>Verified boarding &amp; arrival consistency</p>
-                        </div>
-                        <Select value={period} onValueChange={(value) => setPeriod(value ?? 'This week')}>
-                          <SelectTrigger className="period-select" aria-label="Choose chart period"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="This week">This week</SelectItem>
-                            <SelectItem value="Last week">Last week</SelectItem>
-                            <SelectItem value="This month">This month</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </CardHeader>
-                      <CardContent className="chart-content">
-                        <div className="chart-legend">
-                          <span><i className="legend-green" />Verified</span>
-                          <span><i className="legend-pale" />Missing / manual</span>
-                          <span className="chart-total">92.4% <small>average</small></span>
-                        </div>
-                        <div className="chart-area">
-                          <ResponsiveContainer width="100%" height={174} minWidth={0}>
-                            <AreaChart data={trendData} margin={{ top: 12, right: 12, left: -20, bottom: 0 }}>
-                              <defs>
-                                <linearGradient id="presentFill" x1="0" y1="0" x2="0" y2="1">
-                                  <stop offset="0%" stopColor="var(--chart-green)" stopOpacity={0.18} />
-                                  <stop offset="95%" stopColor="var(--chart-green)" stopOpacity={0} />
-                                </linearGradient>
-                              </defs>
-                              <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
-                              <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} dy={9} />
-                              <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11 }} tickFormatter={(value) => `${value}%`} domain={[60, 100]} />
-                              <ChartTooltip contentStyle={{ border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', color: 'var(--foreground)', fontSize: 12 }} formatter={(value) => [`${value}%`, 'Verified']} />
-                              <Area type="monotone" dataKey="present" stroke="var(--chart-green)" strokeWidth={2.5} fill="url(#presentFill)" activeDot={{ r: 5, fill: 'var(--chart-green)', stroke: 'var(--card)', strokeWidth: 3 }} />
-                            </AreaChart>
-                          </ResponsiveContainer>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-
-                  <div className="footer-note">
-                    <span><span className="sync-dot" />Connected Go Drop data store</span>
-                    <span>All times in East Africa Time (EAT) · Africa/Dar_es_Salaam</span>
-                    <button onClick={() => toast.info('Compliance, GPS, evidence and notification rules active.')}>
-                      System status <ArrowUpRight />
-                    </button>
-                  </div>
+                  <OverviewAnalytics
+                    activeBranch={activeBranch}
+                    routeFilter={routeFilter}
+                    busStatusFilter={busStatusFilter}
+                    period={period}
+                    onPeriodChange={setPeriod}
+                    onClearFilters={() => {
+                      setActiveBranch('All campuses')
+                      setRouteFilter('All routes')
+                      setBusStatusFilter('All statuses')
+                    }}
+                    onNavigate={(page) => setActivePage(page)}
+                    onOpenBus={(vehId) => {
+                      setSelectedVehicleId(vehId)
+                      setActivePage('Fleet')
+                    }}
+                    onOpenStudent={(stuId) => {
+                      setSelectedStudentId(stuId)
+                      setActivePage('Student evidence')
+                    }}
+                    attentionAlerts={attentionAlerts}
+                  />
               </div>
             ) : effectivePage === 'Parent portal' ? (
               <div key="parent-portal">
@@ -1538,29 +1736,32 @@ function SchoolDashboardInner() {
                         <Button variant="outline" onClick={exportCurrentCsv}>
                           <Download data-icon="inline-start" />Export CSV
                         </Button>
-                        {effectivePage === 'Inventory' && (
+                        {effectivePage === 'Inventory' && canCreateModule('Suppliers') && (
                           <Button variant="outline" onClick={() => openAction('Add supplier', 'Suppliers')}>
                             <Plus data-icon="inline-start" />Add supplier
                           </Button>
                         )}
-                        {effectivePage === 'Class registers' && (
-                          <>
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                setWizardEditStudent(null)
-                                setWizardOpen(true)
-                              }}
-                            >
-                              <Plus data-icon="inline-start" />Add student
-                            </Button>
-                            <Button className="primary-action" onClick={() => setClassRegisterModalOpen(true)}>
-                              <Plus data-icon="inline-start" />New class register
-                            </Button>
-                          </>
+                        {effectivePage === 'Class registers' && canCreateModule('Students') && (
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setWizardEditStudent(null)
+                              setWizardOpen(true)
+                            }}
+                          >
+                            <Plus data-icon="inline-start" />Add student
+                          </Button>
                         )}
-                        {effectivePage === 'Students' && (
+                        {effectivePage === 'Class registers' && canCreateModule('Class registers') && (
+                          <Button className="primary-action" onClick={() => setClassRegisterModalOpen(true)}>
+                            <Plus data-icon="inline-start" />New class register
+                          </Button>
+                        )}
+                        {effectivePage === 'Students' && canCreateModule('Students') && (
                           <>
+                            <Button variant="outline" onClick={() => setBatchQrOpen(true)}>
+                              <Printer data-icon="inline-start" />Batch QR Cards
+                            </Button>
                             <Button variant="outline" onClick={() => setBulkImportOpen(true)}>
                               <FileSpreadsheet data-icon="inline-start" />Bulk Import CSV
                             </Button>
@@ -1575,7 +1776,7 @@ function SchoolDashboardInner() {
                             </Button>
                           </>
                         )}
-                        {!['Bus attendance', 'Class registers', 'Reports', 'Students'].includes(effectivePage) && (
+                        {!['Bus attendance', 'Class registers', 'Reports', 'Students'].includes(effectivePage) && canCreateModule(effectivePage) && (
                           <Button className="primary-action" onClick={() => openAction(copy?.action ?? 'Add record')}>
                             <Plus data-icon="inline-start" />{copy?.action ?? 'Add record'}
                           </Button>
@@ -1629,75 +1830,125 @@ function SchoolDashboardInner() {
                             </div>
                           </CardHeader>
                           <CardContent className="space-y-4">
-                            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                               {students
                                 .filter((s) => activeBranch === 'All campuses' || s.branch === activeBranch)
+                                .filter((s) =>
+                                  !search.trim() ||
+                                  `${s.fullName} ${s.admissionNumber} ${s.className} ${s.routeCode} ${s.assignedStop} ${getStudentQrToken(s)}`
+                                    .toLowerCase()
+                                    .includes(search.toLowerCase()),
+                                )
                                 .map((stu) => {
                                   const linked = getGuardiansForStudent(stu.id)
                                   const bus = vehicles.find((v) => v.id === stu.assignedVehicleId)
                                   return (
                                     <div
                                       key={stu.id}
-                                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] bg-white p-3.5 text-[10px]"
+                                      className="flex flex-col justify-between gap-3 rounded-xl border border-[#e6ece8] bg-white p-4 text-[11px] transition hover:border-[#cbe0d5]"
                                     >
-                                      <div className="min-w-0 space-y-1">
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                          <strong className="text-[12px] text-[#19332e]">{stu.fullName}</strong>
-                                          <Badge variant="outline" className="font-mono text-[8px]">{stu.admissionNumber}</Badge>
-                                          <Badge
-                                            variant={stu.status === 'Active' ? 'secondary' : 'outline'}
-                                            className={cn(
-                                              'text-[8px]',
-                                              stu.status === 'Draft' && 'border-[#e8dec5] bg-[#fcfaf3] text-[#8f5e3b]',
-                                            )}
-                                          >
-                                            {stu.status}
-                                          </Badge>
-                                        </div>
-                                        <div className="text-[#52645e]">
-                                          {stu.className} · {stu.branch} ·{' '}
-                                          {stu.requiresTransport === false
-                                            ? 'Self / private drop-off'
-                                            : `${stu.routeCode} (${stu.pickupStop || stu.assignedStop}) · Bus ${bus?.registrationNumber ?? 'Unassigned'}`}
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-1.5 text-[9px] text-[#76857f]">
-                                          <span>{linked.length} guardian(s): {linked.map((l) => `${l.guardian.fullName} (${l.guardian.accountStatus})`).join(', ') || stu.guardianName}</span>
-                                        </div>
-                                        {stu.qrCodeToken && (
-                                          <div className="flex items-center gap-1 text-[8px] text-[#176f5f]">
-                                            <QrCode className="h-3 w-3" /> QR Token: <span className="font-mono">{stu.qrCodeToken}</span>
+                                      <div className="flex items-start gap-3.5">
+                                        <StudentPhotoAvatar student={stu} size="md" />
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                          <div className="flex flex-wrap items-center gap-1.5">
+                                            <strong className="text-[13px] font-bold text-[#19332e]">{stu.fullName}</strong>
+                                            <Badge variant="outline" className="font-mono text-[9px]">{stu.admissionNumber}</Badge>
+                                            <Badge
+                                              variant={stu.status === 'Active' ? 'secondary' : 'outline'}
+                                              className={cn(
+                                                'text-[9px]',
+                                                stu.status === 'Draft' && 'border-[#e8dec5] bg-[#fcfaf3] text-[#8f5e3b]',
+                                              )}
+                                            >
+                                              {stu.status}
+                                            </Badge>
                                           </div>
-                                        )}
+                                          <div className="text-[11px] leading-snug text-[#52645e]">
+                                            {stu.className} · {stu.branch} ·{' '}
+                                            {stu.requiresTransport === false
+                                              ? 'Self / private drop-off'
+                                              : `${stu.routeCode} (${stu.pickupStop || stu.assignedStop}) · Bus ${bus?.registrationNumber ?? 'Unassigned'}`}
+                                          </div>
+                                          <div className="text-[10px] leading-snug text-[#76857f]">
+                                            {linked.length} guardian(s):{' '}
+                                            {linked.map((l) => `${l.guardian.fullName} (${l.guardian.accountStatus})`).join(', ') || stu.guardianName}
+                                          </div>
+                                          <div className="flex items-center gap-1.5 pt-0.5 text-[9.5px] font-medium text-[#176f5f]">
+                                            <QrCode className="h-3.5 w-3.5 shrink-0" />
+                                            <span>Permanent Pass:</span>
+                                            <span className="font-mono font-semibold">{getStudentQrToken(stu)}</span>
+                                          </div>
+                                        </div>
                                       </div>
-                                      <div className="flex shrink-0 items-center gap-1.5">
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-7 text-[9px]"
-                                          onClick={() => {
-                                            setWizardEditStudent(stu)
-                                            setWizardOpen(true)
-                                          }}
-                                        >
-                                          Edit in Wizard
-                                        </Button>
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          className="h-7 text-[9px]"
-                                          onClick={() => {
-                                            setSelectedStudentId(stu.id)
-                                            setActivePage('Student evidence')
-                                          }}
-                                        >
-                                          Evidence
-                                        </Button>
+
+                                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#eff3f0] pt-2.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 border-[#cbe0d5] bg-[#f4faf7] text-[10px] text-[#176f5f]"
+                                            onClick={() => setQrCardStudentId(stu.id)}
+                                          >
+                                            <QrCode className="mr-1 h-3 w-3" />QR Card
+                                          </Button>
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 text-[10px]"
+                                            onClick={() => setDetailTarget({ page: 'Students', id: stu.id })}
+                                          >
+                                            <Eye className="mr-1 h-3 w-3" />View
+                                          </Button>
+                                          {canEditModule('Students') && (
+                                            <Button
+                                              size="sm"
+                                              variant="outline"
+                                              className="h-7 text-[10px]"
+                                              onClick={() => {
+                                                setWizardEditStudent(stu)
+                                                setWizardOpen(true)
+                                              }}
+                                            >
+                                              <Pencil className="mr-1 h-3 w-3" />Edit
+                                            </Button>
+                                          )}
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 text-[10px]"
+                                            onClick={() => {
+                                              setSelectedStudentId(stu.id)
+                                              setActivePage('Student evidence')
+                                            }}
+                                          >
+                                            Evidence
+                                          </Button>
+                                        </div>
+                                        {canDeleteModule('Students') && (
+                                          <Button
+                                            size="sm"
+                                            variant="outline"
+                                            className="h-7 text-[10px] text-[#bd5c4d] hover:bg-[#fdf3f0]"
+                                            onClick={() => openDeleteConfirm('Students', stu.id, `${stu.fullName} (${stu.admissionNumber})`)}
+                                          >
+                                            <Trash2 className="mr-1 h-3 w-3" />Delete
+                                          </Button>
+                                        )}
                                       </div>
                                     </div>
                                   )
                                 })}
                             </div>
-                            <DataTable rows={tableRows} query={search} onQueryChange={setSearch} />
+                            <DataTable
+                              rows={tableRows}
+                              query={search}
+                              onQueryChange={setSearch}
+                              onView={(row) => setDetailTarget({ page: 'Students', id: String(row._id) })}
+                              onEdit={(row) => openEditModal('Students', String(row._id))}
+                              onDelete={(row) => openDeleteConfirm('Students', String(row._id), `${row.student} (${row.studentId})`)}
+                              canEdit={() => canEditModule('Students')}
+                              canDelete={() => canDeleteModule('Students')}
+                            />
                           </CardContent>
                         </Card>
                       </TabsContent>
@@ -1757,12 +2008,12 @@ function SchoolDashboardInner() {
                           <p>Live connected records from the Go Drop operations store.</p>
                         </div>
                         <div className="records-actions">
-                          {effectivePage === 'Inventory' && (
+                          {effectivePage === 'Inventory' && canCreateModule('Suppliers') && (
                             <Button variant="outline" size="sm" onClick={() => openAction('Add supplier', 'Suppliers')}>
                               <Plus data-icon="inline-start" />Add supplier
                             </Button>
                           )}
-                          {effectivePage === 'Repairs' && (
+                          {effectivePage === 'Repairs' && canEditModule('Repairs') && (
                             <Button
                               variant="outline"
                               size="sm"
@@ -1794,11 +2045,128 @@ function SchoolDashboardInner() {
                               <TabsTrigger value="suppliers">Suppliers <span>{supplierRows.length}</span></TabsTrigger>
                             )}
                           </TabsList>
-                          <TabsContent value="all"><DataTable rows={tableRows} query={search} onQueryChange={setSearch} /></TabsContent>
-                          <TabsContent value="active"><DataTable rows={tableRows.filter((row) => !/restricted|absent|defect|reported|low stock|missing/i.test(String(row.status ?? '')))} query={search} onQueryChange={setSearch} /></TabsContent>
-                          <TabsContent value="attention"><DataTable rows={tableRows.filter((row) => /restricted|absent|defect|reported|low stock|pending|late|missing/i.test(String(row.status ?? '')))} query={search} onQueryChange={setSearch} /></TabsContent>
+                          {(() => {
+                            const handleRowView = (row: OperationsRow) => setDetailTarget({ page: effectivePage, id: String(row._id) })
+                            const handleRowEdit = effectivePage === 'Reports'
+                              ? undefined
+                              : (row: OperationsRow) => openEditModal(effectivePage, String(row._id))
+                            const handleRowDelete = effectivePage === 'Reports'
+                              ? undefined
+                              : (row: OperationsRow) => {
+                                  const label = String(
+                                    row.student ?? row.staff ?? row.trip ?? row.job ?? row.part ?? row.reference ?? row.vehicle ?? row._id,
+                                  )
+                                  openDeleteConfirm(effectivePage, String(row._id), label)
+                                }
+                            const allowEdit = () => canEditModule(effectivePage)
+                            const allowDelete = () => canDeleteModule(effectivePage)
+                            const extraRowActions = (row: OperationsRow) => {
+                              if (effectivePage === 'Reports') {
+                                return (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    onClick={() => exportReportById(String(row._id))}
+                                  >
+                                    <Download className="mr-1 h-3 w-3" />
+                                    CSV
+                                  </Button>
+                                )
+                              }
+                              if (effectivePage === 'Fuel & costs' && String(row.status) === 'Pending' && hasPermission('finance.approve')) {
+                                return (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    onClick={() => {
+                                      updateExpenseApproval(String(row._id), 'Approved')
+                                      toast.success(`Approved ${row.reference}.`)
+                                    }}
+                                  >
+                                    <Check className="mr-1 h-3 w-3" />
+                                    Approve
+                                  </Button>
+                                )
+                              }
+                              if (effectivePage === 'Trips & routes' && String(row.status) === 'Scheduled' && canEditModule('Trips & routes')) {
+                                return (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    onClick={() => {
+                                      updateTripStatus(String(row._id), 'In Progress')
+                                      toast.success(`${row.trip} started.`)
+                                    }}
+                                  >
+                                    Start
+                                  </Button>
+                                )
+                              }
+                              return null
+                            }
+                            return (
+                              <>
+                                <TabsContent value="all">
+                                  <DataTable
+                                    rows={tableRows}
+                                    query={search}
+                                    onQueryChange={setSearch}
+                                    onView={handleRowView}
+                                    onEdit={handleRowEdit}
+                                    onDelete={handleRowDelete}
+                                    canEdit={allowEdit}
+                                    canDelete={allowDelete}
+                                    extraActions={extraRowActions}
+                                  />
+                                </TabsContent>
+                                <TabsContent value="active">
+                                  <DataTable
+                                    rows={tableRows.filter((row) => !/restricted|absent|defect|reported|low stock|missing|rejected|suspended/i.test(String(row.status ?? '')))}
+                                    query={search}
+                                    onQueryChange={setSearch}
+                                    onView={handleRowView}
+                                    onEdit={handleRowEdit}
+                                    onDelete={handleRowDelete}
+                                    canEdit={allowEdit}
+                                    canDelete={allowDelete}
+                                    extraActions={extraRowActions}
+                                  />
+                                </TabsContent>
+                                <TabsContent value="attention">
+                                  <DataTable
+                                    rows={tableRows.filter((row) => /restricted|absent|defect|reported|low stock|pending|late|missing|rejected|suspended/i.test(String(row.status ?? '')))}
+                                    query={search}
+                                    onQueryChange={setSearch}
+                                    onView={handleRowView}
+                                    onEdit={handleRowEdit}
+                                    onDelete={handleRowDelete}
+                                    canEdit={allowEdit}
+                                    canDelete={allowDelete}
+                                    extraActions={extraRowActions}
+                                  />
+                                </TabsContent>
+                              </>
+                            )
+                          })()}
                           {effectivePage === 'Inventory' && (
-                            <TabsContent value="suppliers"><DataTable rows={supplierRows} query={search} onQueryChange={setSearch} /></TabsContent>
+                            <TabsContent value="suppliers">
+                              <DataTable
+                                rows={supplierRows}
+                                query={search}
+                                onQueryChange={setSearch}
+                                onView={(row) => setDetailTarget({ page: 'Suppliers', id: String(row._id) })}
+                                onEdit={(row) => openEditModal('Suppliers', String(row._id))}
+                                onDelete={(row) => openDeleteConfirm('Suppliers', String(row._id), `${row.supplier} (${row.code})`)}
+                                canEdit={() => canEditModule('Suppliers')}
+                                canDelete={() => canDeleteModule('Suppliers')}
+                              />
+                            </TabsContent>
                           )}
                         </Tabs>
                       </CardContent>
@@ -1825,17 +2193,489 @@ function SchoolDashboardInner() {
           )}
         </main>
 
-        <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <Dialog
+          open={modalOpen}
+          onOpenChange={(open) => {
+            setModalOpen(open)
+            if (!open) setEditTarget(null)
+          }}
+        >
           <DialogContent className="action-dialog">
             <DialogHeader>
               <DialogTitle>{formSpec?.title ?? quickAction}</DialogTitle>
               <DialogDescription>{formSpec?.description ?? 'Enter the details for this school operations record.'}</DialogDescription>
             </DialogHeader>
-            <RecordForm page={formPage} onSubmit={saveAction} />
+            <RecordForm
+              key={`${formPage}-${editTarget?.id ?? 'create'}`}
+              page={formPage}
+              onSubmit={saveAction}
+              isEdit={Boolean(editTarget)}
+              initialValues={editTarget ? getEditInitialValues(formPage, editTarget.id) : undefined}
+            />
             <DialogFooter>
-              <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setModalOpen(false)
+                  setEditTarget(null)
+                }}
+              >
+                Cancel
+              </Button>
               <Button className="primary-action" type="submit" form="record-form">
-                <Check data-icon="inline-start" />Save record
+                <Check data-icon="inline-start" />{editTarget ? 'Save changes' : 'Save record'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Record Details Dialog */}
+        <Dialog open={Boolean(detailTarget)} onOpenChange={(open) => !open && setDetailTarget(null)}>
+          <DialogContent className="action-dialog">
+            {detailTarget && (() => {
+              const { page, id } = detailTarget
+              const allowEdit = page !== 'Reports' && canEditModule(page)
+              const allowDelete = page !== 'Reports' && canDeleteModule(page)
+
+              let title = 'Record details'
+              let subtitle = page
+              let fields: Array<{ label: string; value: string }> = []
+              let note = ''
+              let deleteLabel = id
+              let extraActionButton: React.ReactNode = null
+
+              if (page === 'Students') {
+                const s = students.find((x) => x.id === id)
+                if (s) {
+                  const bus = vehicles.find((v) => v.id === s.assignedVehicleId)
+                  const linked = getGuardiansForStudent(s.id)
+                  title = s.fullName
+                  subtitle = `${s.admissionNumber} · ${s.className} · ${s.branch}`
+                  deleteLabel = `${s.fullName} (${s.admissionNumber})`
+                  fields = [
+                    { label: 'Status', value: s.status },
+                    { label: 'Academic Year', value: s.academicYear },
+                    { label: 'Assigned Route', value: s.requiresTransport === false ? 'Day scholar / No bus' : `${s.routeCode} · ${s.pickupStop || s.assignedStop}` },
+                    { label: 'Assigned Bus', value: bus ? `${bus.registrationNumber} (${bus.fleetNumber})` : 'Unassigned' },
+                    { label: 'Service Direction', value: s.serviceDirection ?? 'Both' },
+                    { label: 'QR Code Token', value: s.qrCodeToken ?? '—' },
+                    { label: 'Primary Guardian', value: `${s.guardianName} (${s.relationship})` },
+                    { label: 'Guardian Contact', value: `${s.guardianPhone} · ${s.guardianEmail}` },
+                    { label: 'Linked Guardians', value: linked.map((l) => `${l.guardian.fullName} (${l.guardian.accountStatus})`).join(', ') || '1 linked' },
+                    { label: 'Alert Channels', value: s.notificationChannels.join(', ') },
+                  ]
+                  extraActionButton = (
+                    <div className="flex flex-wrap gap-1.5">
+                      <Button
+                        size="sm"
+                        className="primary-action"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setQrCardStudentId(s.id)
+                        }}
+                      >
+                        <QrCode className="mr-1 h-3.5 w-3.5" />QR Pass Card
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setSelectedStudentId(s.id)
+                          setActivePage('Student evidence')
+                        }}
+                      >
+                        Student Evidence
+                      </Button>
+                      {allowEdit && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setDetailTarget(null)
+                            setWizardEditStudent(s)
+                            setWizardOpen(true)
+                          }}
+                        >
+                          Edit in 4-Step Wizard
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+              } else if (page === 'Attendance') {
+                const evt = attendanceEvents.find((x) => x.id === id)
+                if (evt) {
+                  const stu = students.find((s) => s.id === evt.studentId)
+                  const bus = vehicles.find((v) => v.id === evt.vehicleId)
+                  const trip = trips.find((t) => t.id === evt.tripId)
+                  const evtCors = corrections.filter((c) => c.originalEventId === evt.id)
+                  title = `${stu?.fullName ?? evt.studentId} · ${evt.eventType}`
+                  subtitle = `${evt.eventDate} at ${evt.timestamp} · ${evt.evidenceState}`
+                  deleteLabel = `${stu?.fullName ?? evt.studentId} (${evt.eventType})`
+                  fields = [
+                    { label: 'Student', value: `${stu?.fullName ?? evt.studentId} (${stu?.admissionNumber ?? '—'})` },
+                    { label: 'Trip', value: trip?.name ?? evt.tripId },
+                    { label: 'Vehicle', value: bus?.registrationNumber ?? evt.vehicleId },
+                    { label: 'Verification Method', value: evt.method },
+                    { label: 'Recorded By', value: evt.recorderName },
+                    { label: 'Device / Sync', value: `${evt.deviceId} · ${evt.syncStatus}` },
+                    { label: 'GPS Coordinates', value: evt.gpsAvailable ? (evt.gpsCoords ?? 'Available') : 'Unavailable' },
+                    { label: 'Manual Reason', value: evt.manualReason ?? '—' },
+                  ]
+                  if (evtCors.length > 0) {
+                    note = `Linked audit corrections (${evtCors.length}): ${evtCors.map((c) => `${c.correctedState} (${c.correctedTime}) — ${c.reason}`).join(' | ')}`
+                  }
+                  if (stu) {
+                    extraActionButton = (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setSelectedStudentId(stu.id)
+                          setActivePage('Student evidence')
+                        }}
+                      >
+                        Open Student Evidence
+                      </Button>
+                    )
+                  }
+                }
+              } else if (page === 'Staff') {
+                const m = staffMembers.find((x) => x.id === id)
+                if (m) {
+                  title = m.fullName
+                  subtitle = `${m.staffNumber} · ${m.role} · ${m.branch}`
+                  deleteLabel = `${m.fullName} (${m.staffNumber})`
+                  fields = [
+                    { label: 'Department', value: m.department },
+                    { label: 'System Role', value: m.role },
+                    { label: 'Employment Status', value: m.status },
+                    { label: 'Work Email', value: m.email },
+                    { label: 'Phone', value: m.phone },
+                    { label: 'Campus / Branch', value: m.branch },
+                  ]
+                  if (m.linkedDriverId) {
+                    extraActionButton = (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setSelectedDriverId(m.linkedDriverId!)
+                          setActivePage('Drivers')
+                        }}
+                      >
+                        Open Driver Profile
+                      </Button>
+                    )
+                  }
+                }
+              } else if (page === 'Trips & routes') {
+                const t = trips.find((x) => x.id === id)
+                if (t) {
+                  const bus = vehicles.find((v) => v.id === t.vehicleId)
+                  const drv = drivers.find((d) => d.id === t.driverId)
+                  title = t.name
+                  subtitle = `${t.routeCode} · ${t.direction} · ${t.date}`
+                  deleteLabel = t.name
+                  fields = [
+                    { label: 'Status', value: t.status },
+                    { label: 'Assigned Vehicle', value: bus ? `${bus.registrationNumber} (${bus.fleetNumber})` : t.vehicleId },
+                    { label: 'Assigned Driver', value: drv?.fullName ?? 'Unassigned' },
+                    { label: 'Bus Attendant', value: t.attendantName },
+                    { label: 'Planned Departure', value: t.scheduledDeparture },
+                    { label: 'Actual Times', value: `Start: ${t.actualStart ?? '—'} · Arrival: ${t.actualArrival ?? '—'}` },
+                    { label: 'Expected Students', value: String(t.expectedStudents) },
+                    { label: 'Route Distance', value: `${t.distanceKm} km` },
+                  ]
+                  if (bus) {
+                    extraActionButton = (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setSelectedVehicleId(bus.id)
+                          setActivePage('Fleet')
+                        }}
+                      >
+                        Open Bus Profile
+                      </Button>
+                    )
+                  }
+                }
+              } else if (page === 'Inspections') {
+                const ins = inspections.find((x) => x.id === id)
+                if (ins) {
+                  const bus = vehicles.find((v) => v.id === ins.vehicleId)
+                  title = `${bus?.registrationNumber ?? ins.vehicleId} · Inspection`
+                  subtitle = `${ins.date} at ${ins.time} · ${ins.result}`
+                  deleteLabel = `${bus?.registrationNumber ?? ins.vehicleId} (${ins.date})`
+                  fields = [
+                    { label: 'Inspector', value: ins.inspectorName },
+                    { label: 'Odometer', value: `${ins.odometerKm.toLocaleString()} km` },
+                    { label: 'Checklist Score', value: `${ins.passedItems} / ${ins.totalItems} passed` },
+                    { label: 'Overall Result', value: ins.result },
+                    { label: 'Defect Notes', value: ins.defectNotes ?? 'None reported' },
+                  ]
+                  if (bus) {
+                    extraActionButton = (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setDetailTarget(null)
+                          setSelectedVehicleId(bus.id)
+                          setActivePage('Fleet')
+                        }}
+                      >
+                        Open Bus Profile
+                      </Button>
+                    )
+                  }
+                }
+              } else if (page === 'Repairs') {
+                const r = repairs.find((x) => x.id === id)
+                if (r) {
+                  const bus = vehicles.find((v) => v.id === r.vehicleId)
+                  const repAtt = r.attachmentId ? attachments.find((a) => a.id === r.attachmentId) : undefined
+                  title = `${r.jobCode} · ${bus?.registrationNumber ?? r.vehicleId}`
+                  subtitle = `${r.priority} Priority · ${r.status}`
+                  deleteLabel = r.jobCode
+                  fields = [
+                    { label: 'Reported Date', value: r.reportedAt },
+                    { label: 'Workshop / Supplier', value: r.workshop },
+                    { label: 'Estimated Cost', value: formatTzs(r.estimatedCostTzs) },
+                    { label: 'Actual Cost', value: r.actualCostTzs ? formatTzs(r.actualCostTzs) : '—' },
+                    { label: 'Status', value: r.status },
+                    { label: 'Issue & Safety Impact', value: r.issue },
+                  ]
+                  extraActionButton = (
+                    <div className="flex flex-wrap gap-1.5">
+                      {repAtt && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPreviewAttachment(repAtt)}
+                        >
+                          <Eye className="mr-1 h-3.5 w-3.5" />Preview Attachment
+                        </Button>
+                      )}
+                      {bus && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setDetailTarget(null)
+                            setSelectedVehicleId(bus.id)
+                            setActivePage('Fleet')
+                          }}
+                        >
+                          Open Bus Profile
+                        </Button>
+                      )}
+                      {allowEdit && r.status !== 'Cleared' && (
+                        <Button
+                          size="sm"
+                          className="primary-action"
+                          onClick={() => {
+                            updateRepairStatus(r.id, 'Cleared')
+                            toast.success(`${r.jobCode} marked Cleared.`)
+                            setDetailTarget(null)
+                          }}
+                        >
+                          <Check className="mr-1 h-3.5 w-3.5" />Clear Repair
+                        </Button>
+                      )}
+                    </div>
+                  )
+                }
+              } else if (page === 'Inventory') {
+                const p = inventory.find((x) => x.id === id)
+                if (p) {
+                  const sup = suppliers.find((s) => s.id === p.supplierId)
+                  title = p.name
+                  subtitle = `SKU ${p.code} · ${p.category}`
+                  deleteLabel = `${p.name} (${p.code})`
+                  fields = [
+                    { label: 'Current Stock', value: `${p.stock} ${p.unit}` },
+                    { label: 'Minimum Threshold', value: `${p.minimum} ${p.unit}` },
+                    { label: 'Unit Cost', value: formatTzs(p.unitCostTzs) },
+                    { label: 'Stock Value', value: formatTzs(p.stock * p.unitCostTzs) },
+                    { label: 'Supplier', value: p.supplierName ?? sup?.name ?? '—' },
+                    { label: 'Status', value: p.stock <= p.minimum ? 'Low stock' : 'In stock' },
+                  ]
+                }
+              } else if (page === 'Suppliers') {
+                const s = suppliers.find((x) => x.id === id)
+                if (s) {
+                  title = s.name
+                  subtitle = `${s.supplierCode} · ${s.category} · ${s.status}`
+                  deleteLabel = `${s.name} (${s.supplierCode})`
+                  fields = [
+                    { label: 'Contact Person', value: s.contactPerson },
+                    { label: 'Phone', value: s.phone },
+                    { label: 'Email', value: s.email || '—' },
+                    { label: 'TIN / VRN', value: `${s.tinNumber}${s.vrnNumber ? ` / ${s.vrnNumber}` : ''}` },
+                    { label: 'Payment Terms', value: s.paymentTerms },
+                    { label: 'Address', value: `${s.address}, ${s.city}` },
+                    { label: 'Bank / M-Pesa', value: s.bankOrMpesaDetails ?? '—' },
+                    { label: 'Notes', value: s.notes ?? '—' },
+                  ]
+                }
+              } else if (page === 'Fuel & costs') {
+                const e = expenses.find((x) => x.id === id)
+                if (e) {
+                  const bus = vehicles.find((v) => v.id === e.vehicleId)
+                  const expAtt = e.attachmentId ? attachments.find((a) => a.id === e.attachmentId) : undefined
+                  title = `${e.category} · ${formatTzs(e.amountTzs)}`
+                  subtitle = `${bus?.registrationNumber ?? e.vehicleId} · ${e.date} · Ref ${e.reference}`
+                  deleteLabel = `${e.category} (${e.reference})`
+                  fields = [
+                    { label: 'Approval Status', value: e.approvalStatus },
+                    { label: 'Vendor / Supplier', value: e.supplierName ?? '—' },
+                    { label: 'Recorded By', value: e.responsiblePerson },
+                    { label: 'Odometer', value: e.odometerKm ? `${e.odometerKm.toLocaleString()} km` : '—' },
+                    { label: 'Fuel Quantity', value: e.litres ? `${e.litres} L (${formatTzs(e.pricePerLitre ?? 0)}/L)` : '—' },
+                    { label: 'Description', value: e.description },
+                  ]
+                  if (expAtt || (e.approvalStatus === 'Pending' && hasPermission('finance.approve'))) {
+                    extraActionButton = (
+                      <div className="flex flex-wrap gap-1.5">
+                        {expAtt && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPreviewAttachment(expAtt)}
+                          >
+                            <Eye className="mr-1 h-3.5 w-3.5" />Preview Receipt
+                          </Button>
+                        )}
+                        {e.approvalStatus === 'Pending' && hasPermission('finance.approve') && (
+                          <>
+                            <Button
+                              size="sm"
+                              className="primary-action"
+                              onClick={() => {
+                                updateExpenseApproval(e.id, 'Approved')
+                                toast.success(`Approved ${e.reference}.`)
+                                setDetailTarget(null)
+                              }}
+                            >
+                              <Check className="mr-1 h-3.5 w-3.5" />Approve
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-[#bd5c4d]"
+                              onClick={() => {
+                                updateExpenseApproval(e.id, 'Rejected')
+                                toast.info(`Rejected ${e.reference}.`)
+                                setDetailTarget(null)
+                              }}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    )
+                  }
+                }
+              } else if (page === 'Reports') {
+                const repRow = tableRows.find((r) => String(r._id) === id)
+                title = String(repRow?.report ?? 'Operational Report')
+                subtitle = `${repRow?.category ?? 'Report'} · ${repRow?.period ?? ''}`
+                fields = [
+                  { label: 'Dataset Coverage', value: String(repRow?.records ?? '—') },
+                  { label: 'Export Formats', value: String(repRow?.format ?? 'CSV') },
+                  { label: 'Status', value: String(repRow?.status ?? 'Ready') },
+                  { label: 'Campus Scope', value: activeBranch },
+                ]
+                extraActionButton = (
+                  <Button
+                    size="sm"
+                    className="primary-action"
+                    onClick={() => exportReportById(id)}
+                  >
+                    <Download className="mr-1 h-3.5 w-3.5" />Download CSV Report
+                  </Button>
+                )
+              }
+
+              return (
+                <>
+                  <DialogHeader>
+                    <DialogTitle>{title}</DialogTitle>
+                    <DialogDescription>{subtitle}</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[11px] sm:grid-cols-2">
+                      {fields.map((f) => (
+                        <div key={f.label}>
+                          <span className="block text-[9px] font-semibold uppercase tracking-wider text-[#76857f]">{f.label}</span>
+                          <strong className="mt-0.5 block font-medium text-[#19332e]">{f.value || '—'}</strong>
+                        </div>
+                      ))}
+                    </div>
+                    {note && (
+                      <div className="rounded-lg border border-[#d6e4dc] bg-[#f3f8f5] p-2.5 text-[10px] text-[#31584e]">
+                        {note}
+                      </div>
+                    )}
+                  </div>
+                  <DialogFooter className="flex-wrap gap-2">
+                    {extraActionButton}
+                    <div className="ml-auto flex flex-wrap gap-2">
+                      {allowEdit && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDetailTarget(null)
+                            openEditModal(page, id)
+                          }}
+                        >
+                          <Pencil className="mr-1 h-3.5 w-3.5" />Edit
+                        </Button>
+                      )}
+                      {allowDelete && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-[#bd5c4d] hover:bg-[#fdf3f0]"
+                          onClick={() => {
+                            setDetailTarget(null)
+                            openDeleteConfirm(page, id, deleteLabel)
+                          }}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />Delete
+                        </Button>
+                      )}
+                      <Button variant="outline" size="sm" onClick={() => setDetailTarget(null)}>Close</Button>
+                    </div>
+                  </DialogFooter>
+                </>
+              )
+            })()}
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Confirm deletion</DialogTitle>
+              <DialogDescription>
+                Remove <strong>{deleteTarget?.label}</strong> from {deleteTarget?.page}? This change is recorded in the Go Drop audit trail.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+              <Button variant="destructive" onClick={confirmDelete}>
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" />Delete record
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1845,11 +2685,91 @@ function SchoolDashboardInner() {
           open={wizardOpen}
           onOpenChange={setWizardOpen}
           editStudent={wizardEditStudent}
+          onStudentCreated={(newStu) => {
+            setQrCardStudentId(newStu.id)
+          }}
         />
 
         <BulkStudentImportDialog
           open={bulkImportOpen}
           onOpenChange={setBulkImportOpen}
+        />
+
+        <StudentQrCardDialog
+          studentId={qrCardStudentId}
+          open={Boolean(qrCardStudentId)}
+          onOpenChange={(o) => !o && setQrCardStudentId(null)}
+          onOpenStudentEvidence={(stuId) => {
+            setSelectedStudentId(stuId)
+            setActivePage('Student evidence')
+          }}
+        />
+
+        <BatchQrCardsDialog
+          open={batchQrOpen}
+          onOpenChange={setBatchQrOpen}
+        />
+
+        {/* Deep-link ?qr= Scanned Student Info Dialog */}
+        <Dialog open={Boolean(scannedInfoStudentId)} onOpenChange={(o) => !o && setScannedInfoStudentId(null)}>
+          <DialogContent className="action-dialog max-w-2xl">
+            {(() => {
+              const scanned = students.find((s) => s.id === scannedInfoStudentId)
+              if (!scanned) return null
+              const bus = vehicles.find((v) => v.id === scanned.assignedVehicleId)
+              const route = routes.find((r) => r.code === scanned.routeCode)
+              return (
+                <>
+                  <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-[#176f5f]" />
+                      Scanned Student Pass · Live School Info
+                    </DialogTitle>
+                    <DialogDescription>
+                      Automatically resolved from permanent QR Pass {getStudentQrToken(scanned)}. Shows live class, route, bus, and guardian contact.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <StudentQrPassCard student={scanned} bus={bus} route={route} />
+                  <DialogFooter className="flex-wrap justify-between gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setScannedInfoStudentId(null)
+                        setActivePage('Bus attendance')
+                      }}
+                    >
+                      <QrCode className="mr-1 h-3.5 w-3.5" /> Open Bus Scanner
+                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setScannedInfoStudentId(null)
+                          setSelectedStudentId(scanned.id)
+                          setActivePage('Student evidence')
+                        }}
+                      >
+                        View Attendance Evidence
+                      </Button>
+                      <Button className="primary-action" onClick={() => setScannedInfoStudentId(null)}>
+                        Done
+                      </Button>
+                    </div>
+                  </DialogFooter>
+                </>
+              )
+            })()}
+          </DialogContent>
+        </Dialog>
+
+        <DocumentPreviewDialog
+          doc={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+          onDownload={(doc) => {
+            logAttachmentDownload(doc.id)
+            triggerAttachmentDownload(doc)
+            toast.success(`Download logged for ${doc.fileName}`)
+          }}
         />
 
         <div className="mobile-bottom-nav">

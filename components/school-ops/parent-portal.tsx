@@ -3,11 +3,12 @@
 import { useMemo, useState } from 'react'
 import {
   AlertCircle, Bell, Building2, Bus, CheckCircle2, Clock3, Download,
-  GraduationCap, KeyRound, Lock, MapPin, Navigation, Phone,
+  GraduationCap, KeyRound, Lock, MapPin, Navigation, Phone, QrCode,
   ShieldCheck, UserCheck, Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
+import { StudentPhotoAvatar, StudentQrCardDialog } from '@/components/school-ops/student-qr-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -66,6 +67,7 @@ export function ParentPortal() {
 
   const [historyPeriod, setHistoryPeriod] = useState<'Day' | 'Week' | 'Month' | 'Year'>('Day')
   const [otpInput, setOtpInput] = useState('')
+  const [qrPassOpen, setQrPassOpen] = useState(false)
 
   // Change request form state
   const [reqType, setReqType] = useState<ParentChangeRequest['type']>('Stop / pickup change')
@@ -261,6 +263,9 @@ export function ParentPortal() {
               ))}
             </SelectContent>
           </Select>
+          <Button variant="outline" onClick={() => setQrPassOpen(true)} disabled={!activeChild}>
+            <QrCode data-icon="inline-start" />Child QR Pass
+          </Button>
           <Button variant="outline" onClick={downloadChildCsv} disabled={!activeChild}>
             <Download data-icon="inline-start" />Export child report
           </Button>
@@ -347,7 +352,7 @@ export function ParentPortal() {
                     : 'border-[#e6ece8] bg-[#f8faf9] text-[#19332e] hover:bg-[#eef5f1]',
                 )}
               >
-                <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                <StudentPhotoAvatar student={student} size="xs" />
                 <span>{student.fullName}</span>
                 <Badge variant="outline" className="text-[8px] font-normal">
                   {student.className} · {link.accessLevel}
@@ -851,6 +856,12 @@ export function ParentPortal() {
           </Tabs>
         </>
       )}
+
+      <StudentQrCardDialog
+        studentId={activeChild?.id ?? null}
+        open={qrPassOpen && Boolean(activeChild)}
+        onOpenChange={setQrPassOpen}
+      />
     </div>
   )
 }

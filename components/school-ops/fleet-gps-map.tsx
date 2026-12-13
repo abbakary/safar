@@ -248,16 +248,16 @@ export function FleetGpsMap({
   useEffect(() => {
     if (!playing || playbackPoints.length === 0) return
     const timer = window.setInterval(() => {
-      setPlaybackIndex((idx) => {
-        if (idx >= playbackPoints.length - 1) {
-          setPlaying(false)
-          return idx
-        }
-        return idx + 1
-      })
+      setPlaybackIndex((idx) => Math.min(playbackPoints.length - 1, idx + 1))
     }, 1200)
     return () => window.clearInterval(timer)
   }, [playing, playbackPoints.length])
+
+  useEffect(() => {
+    if (playing && playbackPoints.length > 0 && playbackIndex >= playbackPoints.length - 1) {
+      setPlaying(false)
+    }
+  }, [playing, playbackIndex, playbackPoints.length])
 
   const activePlaybackPoint = playbackPoints[playbackIndex]
   const visibleRoutes = useMemo(() => (targetRoute ? [targetRoute] : routes), [targetRoute, routes])

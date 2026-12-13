@@ -28,15 +28,17 @@ export function SupplierPicker({
   required = true,
   defaultCategory = 'Spare parts',
   standaloneNew = false,
+  initialSupplierId,
 }: {
   label?: string
   required?: boolean
   defaultCategory?: SupplierCategory
   standaloneNew?: boolean
+  initialSupplierId?: string
 }) {
   const { suppliers } = useSchoolOps()
   const [selectedId, setSelectedId] = useState<string>(
-    standaloneNew ? '__new__' : (suppliers[0]?.id ?? '__new__'),
+    standaloneNew ? '__new__' : (initialSupplierId || suppliers[0]?.id || '__new__'),
   )
 
   const selectedSupplier = suppliers.find((s) => s.id === selectedId)

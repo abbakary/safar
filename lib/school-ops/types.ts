@@ -414,6 +414,7 @@ export interface Student {
   dateOfBirth?: string
   gender?: 'Male' | 'Female' | 'Prefer not to say'
   photoName?: string
+  photoDataUrl?: string
   className: string
   academicYear: string
   branch: string
@@ -540,6 +541,8 @@ export interface DocumentAttachment {
   fileName: string
   fileFormat: 'PDF' | 'JPG' | 'JPEG' | 'PNG' | 'DOCX' | 'XLSX'
   fileSizeKb: number
+  mimeType?: string
+  dataUrl?: string
   referenceNumber: string
   issueDate: string
   expiryDate?: string

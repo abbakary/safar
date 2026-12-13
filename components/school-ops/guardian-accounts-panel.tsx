@@ -49,6 +49,7 @@ export function GuardianAccountsPanel() {
     pickupHandovers,
     parentChangeRequests,
     students,
+    canEditModule,
     sendParentInvitation,
     verifyInvitationOtp,
     activateParentAccount,
@@ -58,6 +59,8 @@ export function GuardianAccountsPanel() {
     recordPickupHandover,
     resolveParentChangeRequest,
   } = useSchoolOps()
+
+  const canEditStudents = canEditModule('Students')
 
   const [selectedGuardianId, setSelectedGuardianId] = useState(guardians[0]?.id ?? 'par-001')
   const [otpModalInv, setOtpModalInv] = useState<ParentInvitation | null>(null)
@@ -75,6 +78,10 @@ export function GuardianAccountsPanel() {
   const [newPickupRel, setNewPickupRel] = useState('Grandparent')
   const [newPickupPhone, setNewPickupPhone] = useState('')
   const [newPickupId, setNewPickupId] = useState('')
+
+  const validHandoverStudentId = students.some((s) => s.id === handoverStudentId)
+    ? handoverStudentId
+    : (students[0]?.id ?? '')
 
   const selectedGuardian = guardians.find((g) => g.id === selectedGuardianId) ?? guardians[0]
   const selectedLinks = selectedGuardian
@@ -210,6 +217,7 @@ export function GuardianAccountsPanel() {
                     </p>
                   </div>
 
+                  {canEditStudents && (
                   <div className="flex flex-wrap gap-1.5">
                     <Button
                       size="sm"
@@ -264,6 +272,7 @@ export function GuardianAccountsPanel() {
                       <UserX className="mr-1 h-3 w-3" /> Revoke
                     </Button>
                   </div>
+                  )}
                 </div>
               </CardHeader>
 
@@ -320,8 +329,9 @@ export function GuardianAccountsPanel() {
                           </div>
                           <Select
                             value={link.accessLevel}
+                            disabled={!canEditStudents}
                             onValueChange={(v) => {
-                              if (!v) return
+                              if (!v || !canEditStudents) return
                               updateGuardianLinkPermissions(link.id, v as GuardianAccessLevel, link.permissions)
                               toast.success(`Updated ${selectedGuardian.fullName} access tier for ${stu.fullName}.`)
                             }}
@@ -342,7 +352,9 @@ export function GuardianAccountsPanel() {
                               <span>{p.label}</span>
                               <Switch
                                 checked={link.permissions[p.key]}
+                                disabled={!canEditStudents}
                                 onCheckedChange={(val) =>
+                                  canEditStudents &&
                                   updateGuardianLinkPermissions(link.id, link.accessLevel, {
                                     ...link.permissions,
                                     [p.key]: val,
@@ -375,7 +387,7 @@ export function GuardianAccountsPanel() {
             <div className="dialog-fields">
               <div className="record-form-field">
                 <label>Student</label>
-                <Select value={handoverStudentId} onValueChange={(v) => v && setHandoverStudentId(v)}>
+                <Select value={validHandoverStudentId} onValueChange={(v) => v && setHandoverStudentId(v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {students.map((s) => (
@@ -411,9 +423,11 @@ export function GuardianAccountsPanel() {
             <Button
               size="sm"
               className="primary-action"
+              disabled={!canEditStudents || !validHandoverStudentId}
               onClick={() => {
+                if (!validHandoverStudentId) return
                 recordPickupHandover({
-                  studentId: handoverStudentId,
+                  studentId: validHandoverStudentId,
                   collectedByName: handoverCollector.trim() || 'Authorized Guardian',
                   relationship: handoverRelationship,
                   verificationMethod: handoverMethod,
@@ -466,13 +480,14 @@ export function GuardianAccountsPanel() {
                 size="sm"
                 variant="outline"
                 className="mt-2 h-7 bg-white text-[9px]"
+                disabled={!canEditStudents || !validHandoverStudentId}
                 onClick={() => {
-                  if (!newPickupPerson.trim()) {
+                  if (!newPickupPerson.trim() || !validHandoverStudentId) {
                     toast.error('Enter the authorized pickup person name.')
                     return
                   }
                   const created = issuePickupAuthorization({
-                    studentId: handoverStudentId,
+                    studentId: validHandoverStudentId,
                     personName: newPickupPerson.trim(),
                     relationship: newPickupRel,
                     phone: newPickupPhone || '+255 7XX XXX XXX',
@@ -507,7 +522,7 @@ export function GuardianAccountsPanel() {
                       </div>
                       <Badge variant="outline" className="shrink-0 text-[8px]">{req.status}</Badge>
                     </div>
-                    {req.status === 'Pending School Approval' && (
+                    {canEditStudents && req.status === 'Pending School Approval' && (
                       <div className="mt-2 flex gap-2">
                         <Button
                           size="sm"

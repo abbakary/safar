@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { TODAY_ISO } from '@/lib/school-ops/seed-data'
 import { daysUntil, useSchoolOps } from '@/lib/school-ops/store'
 import type { TransportEventType, TripAttendanceEvent } from '@/lib/school-ops/types'
+import { StudentPhotoAvatar, StudentQrCardDialog, getStudentQrToken } from '@/components/school-ops/student-qr-card'
 import { cn } from '@/lib/utils'
 
 const STAGES: TransportEventType[] = [
@@ -80,6 +81,7 @@ export function StudentTransportModule({
   const [corState, setCorState] = useState('Verified arrival confirmed')
   const [corTime, setCorTime] = useState('07:25')
   const [corReason, setCorReason] = useState('')
+  const [qrPassOpen, setQrPassOpen] = useState(false)
 
   const studentEvents = useMemo(() => {
     if (!activeStudent) return []
@@ -171,6 +173,9 @@ export function StudentTransportModule({
         </div>
 
         <div className="welcome-actions">
+          <Button variant="outline" onClick={() => setQrPassOpen(true)} disabled={!activeStudent}>
+            <QrCode data-icon="inline-start" /> QR Bus Pass
+          </Button>
           <Button variant="outline" onClick={downloadReportCsv} disabled={!activeStudent}>
             <Download data-icon="inline-start" /> Download student report
           </Button>
@@ -221,17 +226,20 @@ export function StudentTransportModule({
                       : 'border-[#e6ece8] bg-white hover:bg-[#f7faf8]',
                   )}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <strong className="truncate text-[11px] text-[#19332e]">{stu.fullName}</strong>
-                      {hasMissing && <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#bd5c4d]" />}
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <StudentPhotoAvatar student={stu} size="xs" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <strong className="truncate text-[11px] text-[#19332e]">{stu.fullName}</strong>
+                        {hasMissing && <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#bd5c4d]" />}
+                      </div>
+                      <span className="block truncate text-[9px] text-[#76857f]">
+                        {stu.className} · {stu.routeCode} · {stu.assignedStop}
+                      </span>
+                      <span className="block text-[8px] text-[#8a9690]">
+                        Bus {bus?.registrationNumber ?? '—'} · {getStudentQrToken(stu)}
+                      </span>
                     </div>
-                    <span className="block truncate text-[9px] text-[#76857f]">
-                      {stu.className} · {stu.routeCode} · {stu.assignedStop}
-                    </span>
-                    <span className="block text-[8px] text-[#8a9690]">
-                      Bus {bus?.registrationNumber ?? '—'} · {stu.admissionNumber}
-                    </span>
                   </div>
                   <Badge variant="secondary" className="shrink-0 text-[8px]">
                     {stuToday.filter((e) => e.evidenceState !== 'Missing evidence').length}/4 today
@@ -255,9 +263,7 @@ export function StudentTransportModule({
                     return (
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
-                          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8f3ee] text-[#176f5f]">
-                            <GraduationCap className="h-5 w-5" />
-                          </div>
+                          <StudentPhotoAvatar student={activeStudent} size="md" />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">STUDENT TRANSPORT PROFILE</span>
@@ -542,6 +548,12 @@ export function StudentTransportModule({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <StudentQrCardDialog
+        studentId={activeStudent?.id ?? null}
+        open={qrPassOpen && Boolean(activeStudent)}
+        onOpenChange={setQrPassOpen}
+      />
     </div>
   )
 }

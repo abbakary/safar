@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, LockKeyhole, Plus, Shield, ShieldCheck, Users } from 'lucide-react'
+import { Check, Edit3, Eye, LockKeyhole, Plus, Shield, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Switch } from '@/components/ui/switch'
-import { useSchoolOps } from '@/lib/school-ops/store'
-import type { UserRole } from '@/lib/school-ops/types'
+import { DEFAULT_ROLE_PERMISSIONS, useSchoolOps } from '@/lib/school-ops/store'
+import type { StaffMember, UserRole } from '@/lib/school-ops/types'
 
 type Permission = { id: string; label: string; description: string; group: string }
 
@@ -43,29 +43,27 @@ const permissions: Permission[] = [
   { id: 'parent.isolated', label: 'Strictly linked children only', description: 'Restricts view to linked children; hides finances and other students.', group: 'Student Evidence' },
 ]
 
-const defaultPermissions: Record<UserRole, string[]> = {
-  'School director': permissions.filter((p) => p.id !== 'parent.isolated').map((p) => p.id),
-  'Transport manager': ['fleet.view', 'fleet.manage', 'gps.view', 'safety.manage', 'finance.view', 'docs.verify', 'attendance.record', 'attendance.correct'],
-  'HR manager': ['drivers.hr', 'docs.verify'],
-  Accountant: ['fleet.view', 'finance.view', 'finance.approve', 'docs.verify'],
-  'Maintenance officer': ['fleet.view', 'safety.manage', 'finance.view'],
-  Driver: ['fleet.view', 'gps.view', 'safety.manage'],
-  'Bus attendant': ['attendance.record'],
-  Teacher: ['attendance.record'],
-  Parent: ['parent.isolated'],
-}
-
 export function AccessControl() {
   const {
     activeRole,
     setActiveRole,
+    rolePermissions,
+    toggleRolePermission,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
     staffMembers,
     addStaffMember,
+    updateStaffMember,
+    deleteStaffMember,
     updateStaffRole,
   } = useSchoolOps()
 
+  const canInvite = canCreateModule('Access control')
+  const canEditAccess = canEditModule('Access control')
+  const canDeleteAccess = canDeleteModule('Access control')
+
   const [selectedRole, setSelectedRole] = useState<UserRole>(activeRole)
-  const [rolePermissions, setRolePermissions] = useState(defaultPermissions)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [inviteName, setInviteName] = useState('')
   const [inviteEmail, setInviteEmail] = useState('')
@@ -73,6 +71,50 @@ export function AccessControl() {
   const [inviteDepartment, setInviteDepartment] = useState('Transport')
   const [inviteBranch, setInviteBranch] = useState('Main Campus')
   const [inviteRole, setInviteRole] = useState<UserRole>('Teacher')
+
+  const [viewMember, setViewMember] = useState<StaffMember | null>(null)
+  const [editMember, setEditMember] = useState<StaffMember | null>(null)
+  const [deleteMember, setDeleteMember] = useState<StaffMember | null>(null)
+
+  const [emName, setEmName] = useState('')
+  const [emStaffNo, setEmStaffNo] = useState('')
+  const [emEmail, setEmEmail] = useState('')
+  const [emPhone, setEmPhone] = useState('')
+  const [emDept, setEmDept] = useState('Transport')
+  const [emBranch, setEmBranch] = useState('Main Campus')
+  const [emRole, setEmRole] = useState<UserRole>('Teacher')
+  const [emStatus, setEmStatus] = useState<StaffMember['status']>('Active')
+
+  const openEditMember = (m: StaffMember) => {
+    setEditMember(m)
+    setEmName(m.fullName)
+    setEmStaffNo(m.staffNumber)
+    setEmEmail(m.email)
+    setEmPhone(m.phone)
+    setEmDept(m.department)
+    setEmBranch(m.branch)
+    setEmRole(m.role)
+    setEmStatus(m.status)
+  }
+
+  const handleSaveEditMember = () => {
+    if (!editMember || !emName.trim() || !emEmail.trim()) {
+      toast.error('Full name and email address are required.')
+      return
+    }
+    updateStaffMember(editMember.id, {
+      fullName: emName.trim(),
+      staffNumber: emStaffNo.trim().toUpperCase() || editMember.staffNumber,
+      email: emEmail.trim().toLowerCase(),
+      phone: emPhone.trim() || editMember.phone,
+      department: emDept,
+      branch: emBranch,
+      role: emRole,
+      status: emStatus,
+    })
+    toast.success(`Updated account for ${emName.trim()}.`)
+    setEditMember(null)
+  }
 
   const groupedPermissions = useMemo(
     () =>
@@ -84,14 +126,11 @@ export function AccessControl() {
   )
 
   const roleMemberCount = (role: UserRole) => staffMembers.filter((member) => member.role === role).length
+  const activePermsForRole = rolePermissions[selectedRole] ?? DEFAULT_ROLE_PERMISSIONS[selectedRole] ?? []
 
   const togglePermission = (permissionId: string, enabled: boolean) => {
-    setRolePermissions((current) => ({
-      ...current,
-      [selectedRole]: enabled
-        ? [...current[selectedRole], permissionId]
-        : current[selectedRole].filter((item) => item !== permissionId),
-    }))
+    if (!canEditAccess) return
+    toggleRolePermission(selectedRole, permissionId, enabled)
     toast.success(`Updated ${selectedRole} permissions.`)
   }
 
@@ -134,9 +173,11 @@ export function AccessControl() {
         <Button variant="outline" size="sm" onClick={() => { setActiveRole(selectedRole); toast.success(`Switched active session preview to ${selectedRole}.`) }}>
           Preview as {selectedRole}
         </Button>
-        <Button className="primary-action access-invite" onClick={() => setInviteOpen(true)}>
-          <Plus data-icon="inline-start" />Invite user
-        </Button>
+        {canInvite && (
+          <Button className="primary-action access-invite" onClick={() => setInviteOpen(true)}>
+            <Plus data-icon="inline-start" />Invite user
+          </Button>
+        )}
       </div>
 
       <div className="access-stat-grid">
@@ -167,7 +208,7 @@ export function AccessControl() {
         <Card className="access-matrix-card">
           <CardHeader className="access-matrix-header">
             <div><CardTitle>{selectedRole} permissions</CardTitle><p>Switch access on or off for this role.</p></div>
-            <Badge variant="outline">{rolePermissions[selectedRole].length} of {permissions.length} enabled</Badge>
+            <Badge variant="outline">{activePermsForRole.length} of {permissions.length} enabled</Badge>
           </CardHeader>
           <CardContent className="access-matrix-content">
             {Object.entries(groupedPermissions).map(([group, items]) => (
@@ -180,8 +221,9 @@ export function AccessControl() {
                       <small>{permission.description}</small>
                     </div>
                     <Switch
+                      disabled={!canEditAccess}
                       aria-label={`${permission.label} for ${selectedRole}`}
-                      checked={rolePermissions[selectedRole].includes(permission.id)}
+                      checked={activePermsForRole.includes(permission.id)}
                       onCheckedChange={(checked) => togglePermission(permission.id, checked)}
                     />
                     {index < items.length - 1 && <Separator className="access-row-separator" />}
@@ -200,17 +242,18 @@ export function AccessControl() {
           <Badge variant="secondary">{staffMembers.length} accounts</Badge>
         </CardHeader>
         <CardContent className="access-team-content">
-          <div className="access-team-labels"><span>ACCOUNT</span><span>DEPARTMENT</span><span>ROLE</span><span>STATUS</span></div>
+          <div className="access-team-labels"><span>ACCOUNT</span><span>DEPARTMENT</span><span>ROLE</span><span>STATUS / ACTIONS</span></div>
           {staffMembers.map((member) => (
             <div className="access-member-row" key={member.id}>
               <div className="access-member-identity">
                 <Avatar className="access-member-avatar">
                   <AvatarFallback>{member.fullName.split(' ').map((part) => part[0]).slice(0, 2).join('')}</AvatarFallback>
                 </Avatar>
-                <span><strong>{member.fullName}</strong><small>{member.email}</small></span>
+                <span><strong>{member.fullName}</strong><small>{member.email} · {member.staffNumber}</small></span>
               </div>
-              <span className="access-member-department">{member.department}</span>
+              <span className="access-member-department">{member.department} · {member.branch}</span>
               <Select
+                disabled={!canEditAccess}
                 value={member.role}
                 onValueChange={(value) => {
                   if (!value) return
@@ -221,9 +264,24 @@ export function AccessControl() {
                 <SelectTrigger className="access-member-role" aria-label={`Role for ${member.fullName}`}><SelectValue /></SelectTrigger>
                 <SelectContent>{roles.map(({ name }) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent>
               </Select>
-              <Badge variant={member.status === 'Active' ? 'secondary' : 'outline'} className={member.status === 'Active' ? 'access-status-active' : 'access-status-invited'}>
-                {member.status}
-              </Badge>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant={member.status === 'Active' ? 'secondary' : 'outline'} className={member.status === 'Active' ? 'access-status-active' : 'access-status-invited'}>
+                  {member.status}
+                </Badge>
+                <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => setViewMember(member)}>
+                  <Eye className="mr-1 h-3 w-3" /> View
+                </Button>
+                {canEditAccess && (
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => openEditMember(member)}>
+                    <Edit3 className="mr-1 h-3 w-3" /> Edit
+                  </Button>
+                )}
+                {canDeleteAccess && (
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteMember(member)}>
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
         </CardContent>
@@ -280,6 +338,147 @@ export function AccessControl() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setInviteOpen(false)}>Cancel</Button>
             <Button className="primary-action" onClick={inviteMember}><Plus data-icon="inline-start" />Add account</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Account Dialog */}
+      <Dialog open={Boolean(viewMember)} onOpenChange={(o) => !o && setViewMember(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>{viewMember?.fullName}</DialogTitle>
+            <DialogDescription>
+              {viewMember?.staffNumber} · {viewMember?.role} · {viewMember?.status}
+            </DialogDescription>
+          </DialogHeader>
+          {viewMember && (
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-4 text-[11px]">
+              <div><span className="block text-[9px] text-[#76857f]">Email</span><strong>{viewMember.email}</strong></div>
+              <div><span className="block text-[9px] text-[#76857f]">Phone</span><strong>{viewMember.phone}</strong></div>
+              <div><span className="block text-[9px] text-[#76857f]">Department</span><strong>{viewMember.department}</strong></div>
+              <div><span className="block text-[9px] text-[#76857f]">Campus / branch</span><strong>{viewMember.branch}</strong></div>
+              <div><span className="block text-[9px] text-[#76857f]">System role</span><strong>{viewMember.role}</strong></div>
+              <div><span className="block text-[9px] text-[#76857f]">Account status</span><strong>{viewMember.status}</strong></div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewMember(null)}>Close</Button>
+            {viewMember && canEditAccess && (
+              <Button
+                className="primary-action"
+                onClick={() => {
+                  const target = viewMember
+                  setViewMember(null)
+                  openEditMember(target)
+                }}
+              >
+                <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit account
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Account Dialog */}
+      <Dialog open={Boolean(editMember)} onOpenChange={(o) => !o && setEditMember(null)}>
+        <DialogContent className="access-invite-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit account · {editMember?.fullName}</DialogTitle>
+            <DialogDescription>Update account identity, department, campus, role and activation status.</DialogDescription>
+          </DialogHeader>
+          <div className="access-invite-fields">
+            <div className="record-form-field">
+              <label>Full name <span>*</span></label>
+              <Input value={emName} onChange={(e) => setEmName(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Staff / account ID</label>
+              <Input value={emStaffNo} onChange={(e) => setEmStaffNo(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Email <span>*</span></label>
+              <Input type="email" value={emEmail} onChange={(e) => setEmEmail(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Phone</label>
+              <Input value={emPhone} onChange={(e) => setEmPhone(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>System role</label>
+              <Select value={emRole} onValueChange={(v) => v && setEmRole(v as UserRole)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{roles.map(({ name }) => <SelectItem key={name} value={name}>{name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Department</label>
+              <Select value={emDept} onValueChange={(v) => v && setEmDept(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {['Transport', 'Teaching', 'Leadership', 'Finance', 'Workshop', 'Human Resources', 'Administration', 'Parent Portal'].map((dept) => (
+                    <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={emBranch} onValueChange={(v) => v && setEmBranch(v)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Account status</label>
+              <Select value={emStatus} onValueChange={(v) => v && setEmStatus(v as typeof emStatus)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Active">Active</SelectItem>
+                  <SelectItem value="Invited">Invited</SelectItem>
+                  <SelectItem value="On leave">On leave</SelectItem>
+                  <SelectItem value="Suspended">Suspended</SelectItem>
+                  <SelectItem value="Former staff">Former staff</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditMember(null)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveEditMember}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Account Confirmation */}
+      <Dialog open={Boolean(deleteMember)} onOpenChange={(o) => !o && setDeleteMember(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Remove account {deleteMember?.fullName}?</DialogTitle>
+            <DialogDescription>
+              This revokes system access for {deleteMember?.fullName} ({deleteMember?.role}). At least one School director must remain active.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteMember(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteMember) return
+                const name = deleteMember.fullName
+                const res = deleteStaffMember(deleteMember.id)
+                if (!res.ok) {
+                  toast.error(res.error ?? 'Cannot delete this account.')
+                  return
+                }
+                setDeleteMember(null)
+                toast.success(`Removed account for ${name}.`)
+              }}
+            >
+              Delete account
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -130,11 +130,38 @@ export interface BusFinancialSummary {
   budgetUtilizationPct: number
 }
 
+export const ALL_PERMISSION_IDS = [
+  'fleet.view',
+  'fleet.manage',
+  'gps.view',
+  'drivers.hr',
+  'safety.manage',
+  'finance.view',
+  'finance.approve',
+  'docs.verify',
+  'attendance.record',
+  'attendance.correct',
+  'parent.isolated',
+] as const
+
+export const DEFAULT_ROLE_PERMISSIONS: Record<UserRole, string[]> = {
+  'School director': ALL_PERMISSION_IDS.filter((p) => p !== 'parent.isolated'),
+  'Transport manager': ['fleet.view', 'fleet.manage', 'gps.view', 'safety.manage', 'finance.view', 'docs.verify', 'attendance.record', 'attendance.correct'],
+  'HR manager': ['drivers.hr', 'docs.verify'],
+  Accountant: ['fleet.view', 'finance.view', 'finance.approve', 'docs.verify'],
+  'Maintenance officer': ['fleet.view', 'safety.manage', 'finance.view'],
+  Driver: ['fleet.view', 'gps.view', 'safety.manage'],
+  'Bus attendant': ['attendance.record'],
+  Teacher: ['attendance.record'],
+  Parent: ['parent.isolated'],
+}
+
 interface SchoolOpsState {
   activeRole: UserRole
   activeParentId: string
   activeDriverId: string
   activeBranch: string
+  rolePermissions: Record<UserRole, string[]>
   vehicles: Vehicle[]
   documentRequirements: VehicleDocumentRequirement[]
   legalDocuments: VehicleLegalDocument[]
@@ -177,6 +204,7 @@ const defaultState: SchoolOpsState = {
   activeParentId: 'par-001',
   activeDriverId: 'drv-001',
   activeBranch: 'All campuses',
+  rolePermissions: DEFAULT_ROLE_PERMISSIONS,
   vehicles: initialVehicles,
   documentRequirements: initialDocumentRequirements,
   legalDocuments: initialLegalDocuments,
@@ -239,6 +267,7 @@ export interface RegisterStudentOnboardingInput {
     dateOfBirth?: string
     gender?: 'Male' | 'Female' | 'Prefer not to say'
     photoName?: string
+    photoDataUrl?: string
     className: string
     academicYear: string
     branch: string
@@ -271,6 +300,7 @@ export interface BulkStudentImportRow {
 }
 
 interface SchoolOpsContextValue extends SchoolOpsState {
+  hydrated: boolean
   setActiveRole: (role: UserRole) => void
   setActiveParentId: (parentId: string) => void
   setActiveDriverId: (driverId: string) => void
@@ -282,7 +312,12 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   getBusCompliance: (vehicleId: string) => BusComplianceSummary
   getBusFinancials: (vehicleId: string) => BusFinancialSummary
   getDriverEligibility: (driverId: string) => { eligible: boolean; reasons: string[]; licenceStatus: 'Valid' | 'Expiring soon' | 'Expired' | 'Pending' }
+  hasPermission: (permissionId: string, role?: UserRole) => boolean
+  toggleRolePermission: (role: UserRole, permissionId: string, enabled: boolean) => void
   canViewModule: (moduleName: string) => boolean
+  canCreateModule: (moduleName: string) => boolean
+  canEditModule: (moduleName: string) => boolean
+  canDeleteModule: (moduleName: string) => boolean
   findExistingGuardian: (phone?: string, email?: string) => Guardian | undefined
   getGuardiansForStudent: (studentId: string) => Array<{ guardian: Guardian; link: GuardianStudentLink }>
   getStudentsForGuardian: (guardianId: string) => Array<{ student: Student; link: GuardianStudentLink }>
@@ -296,6 +331,8 @@ interface SchoolOpsContextValue extends SchoolOpsState {
 
   // Mutations with Audit + Notification wiring
   addVehicle: (input: Omit<Vehicle, 'id'>) => Vehicle
+  updateVehicle: (vehicleId: string, updates: Partial<Omit<Vehicle, 'id'>>) => void
+  deleteVehicle: (vehicleId: string) => void
   updateVehicleStatus: (vehicleId: string, status: BusOperationalStatus, reason?: string) => void
   updateVehicleSpeedLimit: (vehicleId: string, speedLimitKmh: number) => void
   assignDriverToVehicle: (vehicleId: string, driverId: string, routeCode: string) => { ok: boolean; error?: string }
@@ -304,16 +341,24 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   verifyLegalDocument: (docId: string, status: DocumentVerificationStatus) => void
 
   addExpense: (expense: Omit<VehicleExpense, 'id'>) => void
+  updateExpense: (expenseId: string, updates: Partial<Omit<VehicleExpense, 'id'>>) => void
+  deleteExpense: (expenseId: string) => void
   updateExpenseApproval: (expenseId: string, status: 'Approved' | 'Rejected') => void
 
   addDriver: (driver: Omit<Driver, 'id'>) => Driver
+  updateDriver: (driverId: string, updates: Partial<Omit<Driver, 'id'>>) => void
+  deleteDriver: (driverId: string) => void
   addDriverQualification: (qual: Omit<DriverQualification, 'id'>) => void
   verifyDriverQualification: (qualId: string, status: DocumentVerificationStatus) => void
   addDriverIncident: (incident: Omit<DriverIncident, 'id'>) => void
   addStaffMember: (member: Omit<StaffMember, 'id'>) => StaffMember
+  updateStaffMember: (staffId: string, updates: Partial<Omit<StaffMember, 'id'>>) => void
+  deleteStaffMember: (staffId: string) => { ok: boolean; error?: string }
   updateStaffRole: (emailOrId: string, role: UserRole) => void
 
   addStudent: (student: Omit<Student, 'id'>) => Student
+  updateStudent: (studentId: string, updates: Partial<Omit<Student, 'id'>>) => void
+  deleteStudent: (studentId: string) => void
   registerStudentWithOnboarding: (input: RegisterStudentOnboardingInput) => {
     student: Student
     linkedGuardiansCount: number
@@ -322,6 +367,8 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   bulkImportStudents: (rows: BulkStudentImportRow[]) => { importedCount: number; invitationsQueued: number }
   assignStudentTransport: (input: Omit<StudentTransportAssignment, 'id' | 'active' | 'updatedAt' | 'updatedBy'>) => { ok: boolean; message: string }
   addTransportRoute: (route: TransportRoute) => void
+  updateTransportRoute: (code: string, updates: Partial<Omit<TransportRoute, 'code'>>) => void
+  deleteTransportRoute: (code: string) => void
   toggleRouteStatus: (code: string) => void
 
   sendParentInvitation: (guardianId: string, studentIds: string[], channel: 'SMS' | 'WhatsApp' | 'Email') => ParentInvitation
@@ -342,6 +389,8 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   reportDriverSafetyIncident: (input: { driverId: string; vehicleId: string; summary: string; severity: 'Low' | 'Medium' | 'High'; restrictVehicle: boolean }) => void
 
   addTrip: (trip: Omit<Trip, 'id'>) => { ok: boolean; error?: string }
+  updateTrip: (tripId: string, updates: Partial<Omit<Trip, 'id'>>) => { ok: boolean; error?: string }
+  deleteTrip: (tripId: string) => void
   updateTripStatus: (tripId: string, status: Trip['status']) => void
 
   recordBusAttendanceEvent: (input: {
@@ -354,6 +403,7 @@ interface SchoolOpsContextValue extends SchoolOpsState {
     recorderName: string
     deviceId?: string
   }) => { ok: boolean; duplicate?: boolean; message: string }
+  deleteAttendanceEvent: (eventId: string) => void
   syncOfflineEvents: () => number
   addAttendanceCorrection: (input: {
     originalEventId: string
@@ -363,8 +413,16 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   }) => void
 
   uploadAttachment: (input: Omit<DocumentAttachment, 'id' | 'uploadedAt' | 'version' | 'verificationStatus'> & { verificationStatus?: DocumentVerificationStatus }) => DocumentAttachment
-  replaceAttachment: (oldId: string, fileName: string, fileFormat: DocumentAttachment['fileFormat'], referenceNumber: string, expiryDate?: string) => void
+  replaceAttachment: (
+    oldId: string,
+    fileName: string,
+    fileFormat: DocumentAttachment['fileFormat'],
+    referenceNumber: string,
+    expiryDate?: string,
+    fileMeta?: { fileSizeKb?: number; mimeType?: string; dataUrl?: string },
+  ) => void
   verifyAttachment: (attachmentId: string, status: DocumentVerificationStatus, notes?: string) => void
+  deleteAttachment: (attachmentId: string) => void
   logAttachmentDownload: (attachmentId: string) => void
 
   toggleNotificationRule: (ruleId: string, enabled: boolean) => void
@@ -376,14 +434,23 @@ interface SchoolOpsContextValue extends SchoolOpsState {
   acknowledgeSpeedEvent: (eventId: string) => void
   resolveDeviation: (devId: string) => void
   addInspection: (inspection: Omit<VehicleInspection, 'id'>) => void
+  updateInspection: (inspectionId: string, updates: Partial<Omit<VehicleInspection, 'id'>>) => void
+  deleteInspection: (inspectionId: string) => void
   addRepair: (repair: Omit<RepairJob, 'id'>) => void
+  updateRepair: (repairId: string, updates: Partial<Omit<RepairJob, 'id'>>) => void
+  deleteRepair: (repairId: string) => void
   updateRepairStatus: (repairId: string, status: RepairJob['status']) => void
   addInventoryPart: (part: Omit<InventoryPart, 'id'>, receiptMeta?: { supplier?: string; reference?: string; receivedDate?: string }) => void
+  updateInventoryPart: (partId: string, updates: Partial<Omit<InventoryPart, 'id'>>) => void
+  deleteInventoryPart: (partId: string) => void
   addSupplier: (supplier: Omit<Supplier, 'id'>) => Supplier
+  updateSupplier: (supplierId: string, updates: Partial<Omit<Supplier, 'id'>>) => void
+  deleteSupplier: (supplierId: string) => void
   updateSupplierStatus: (supplierId: string, status: Supplier['status']) => void
 
   createClassRegister: (input: Omit<ClassRegisterSession, 'id' | 'submitted' | 'entries'> & { studentIds: string[] }) => ClassRegisterSession
   updateClassRegisterMeta: (sessionId: string, updates: Partial<Pick<ClassRegisterSession, 'classCode' | 'className' | 'branch' | 'teacherName' | 'sessionLabel' | 'closeTime'>>) => void
+  deleteClassRegister: (sessionId: string) => void
   addStudentToClassRegister: (sessionId: string, studentId: string) => void
   markClassStudent: (sessionId: string, studentId: string, status: ClassAttendanceStatus, note?: string) => void
   markAllClassPresent: (sessionId: string) => void
@@ -420,6 +487,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => ({
           ...prev,
           ...parsed,
+          rolePermissions: parsed.rolePermissions ?? prev.rolePermissions,
           staffMembers: parsed.staffMembers?.length ? parsed.staffMembers : prev.staffMembers,
           suppliers: parsed.suppliers?.length ? parsed.suppliers : prev.suppliers,
           classRegisters: parsed.classRegisters?.length ? parsed.classRegisters : prev.classRegisters,
@@ -445,7 +513,27 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     } catch {
-      // ignore storage quota errors
+      try {
+        const compactState: SchoolOpsState = {
+          ...state,
+          attachments: state.attachments.map((att) =>
+            att.dataUrl && att.dataUrl.length > 200_000
+              ? { ...att, dataUrl: undefined }
+              : att,
+          ),
+        }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(compactState))
+      } catch {
+        try {
+          const minimalAttachmentsState: SchoolOpsState = {
+            ...state,
+            attachments: state.attachments.map((att) => ({ ...att, dataUrl: undefined })),
+          }
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(minimalAttachmentsState))
+        } catch {
+          // ignore storage quota errors
+        }
+      }
     }
   }, [state, hydrated])
 
@@ -623,6 +711,12 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
     return { eligible: reasons.length === 0, reasons, licenceStatus }
   }
 
+  const hasPermission = (permissionId: string, role?: UserRole): boolean => {
+    const targetRole = role ?? state.activeRole
+    const perms = state.rolePermissions[targetRole] ?? DEFAULT_ROLE_PERMISSIONS[targetRole] ?? []
+    return perms.includes(permissionId)
+  }
+
   const canViewModule = (moduleName: string): boolean => {
     const role = state.activeRole
     if (role === 'School director' || role === 'Transport manager') return true
@@ -630,13 +724,13 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       return ['Parent portal', 'Live tracking', 'Student evidence', 'Notifications', 'Reports'].includes(moduleName)
     }
     if (role === 'HR manager') {
-      return ['Overview', 'Staff', 'Drivers', 'Documents', 'Notifications', 'Reports'].includes(moduleName)
+      return ['Overview', 'Staff', 'Drivers', 'Documents', 'Notifications', 'Reports', 'Access control'].includes(moduleName)
     }
     if (role === 'Accountant') {
-      return ['Overview', 'Fleet', 'Fuel & costs', 'Repairs', 'Inventory', 'Documents', 'Reports', 'Notifications'].includes(moduleName)
+      return ['Overview', 'Fleet', 'Fuel & costs', 'Repairs', 'Inventory', 'Suppliers', 'Documents', 'Reports', 'Notifications'].includes(moduleName)
     }
     if (role === 'Maintenance officer') {
-      return ['Overview', 'Fleet', 'Inspections', 'Repairs', 'Inventory', 'Documents', 'Notifications'].includes(moduleName)
+      return ['Overview', 'Fleet', 'Inspections', 'Repairs', 'Inventory', 'Suppliers', 'Documents', 'Notifications'].includes(moduleName)
     }
     if (role === 'Driver') {
       return ['Driver portal', 'Live tracking', 'Overview', 'Drivers', 'Trips & routes', 'Inspections', 'GPS & Speed', 'Bus attendance', 'Notifications'].includes(moduleName)
@@ -648,6 +742,115 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       return ['Overview', 'Live tracking', 'Attendance', 'Class registers', 'Students', 'Student evidence', 'Notifications'].includes(moduleName)
     }
     return true
+  }
+
+  const canCreateModule = (moduleName: string): boolean => {
+    const role = state.activeRole
+    if (role === 'School director') return true
+    if (role === 'Parent') return false
+    switch (moduleName) {
+      case 'Students':
+      case 'Transport assignment':
+      case 'Trips & routes':
+        return role === 'Transport manager'
+      case 'Fleet':
+        return role === 'Transport manager' && hasPermission('fleet.manage')
+      case 'Drivers':
+        return role === 'Transport manager' || (role === 'HR manager' && hasPermission('drivers.hr'))
+      case 'Staff':
+      case 'Access control':
+        return role === 'HR manager' && hasPermission('drivers.hr')
+      case 'Attendance':
+      case 'Bus attendance':
+        return (role === 'Transport manager' || role === 'Bus attendant') && hasPermission('attendance.record')
+      case 'Class registers':
+        return role === 'Transport manager' || (role === 'Teacher' && hasPermission('attendance.record'))
+      case 'Inspections':
+        return role === 'Transport manager' || role === 'Maintenance officer' || role === 'Driver'
+      case 'Repairs':
+      case 'Inventory':
+        return (role === 'Transport manager' || role === 'Maintenance officer') && hasPermission('safety.manage')
+      case 'Suppliers':
+        return role === 'Transport manager' || role === 'Maintenance officer' || role === 'Accountant'
+      case 'Fuel & costs':
+        return role === 'Transport manager' || role === 'Accountant'
+      case 'Documents':
+        return ['Transport manager', 'HR manager', 'Accountant', 'Maintenance officer'].includes(role)
+      default:
+        return false
+    }
+  }
+
+  const canEditModule = (moduleName: string): boolean => {
+    const role = state.activeRole
+    if (role === 'School director') return true
+    if (role === 'Parent') return false
+    switch (moduleName) {
+      case 'Students':
+      case 'Transport assignment':
+      case 'Trips & routes':
+        return role === 'Transport manager'
+      case 'Fleet':
+        return role === 'Transport manager' && hasPermission('fleet.manage')
+      case 'Drivers':
+        return role === 'Transport manager' || (role === 'HR manager' && hasPermission('drivers.hr'))
+      case 'Staff':
+      case 'Access control':
+        return role === 'HR manager' && hasPermission('drivers.hr')
+      case 'Attendance':
+        return role === 'Transport manager' && hasPermission('attendance.correct')
+      case 'Class registers':
+        return role === 'Transport manager' || (role === 'Teacher' && hasPermission('attendance.record'))
+      case 'Inspections':
+      case 'Repairs':
+      case 'Inventory':
+        return (role === 'Transport manager' || role === 'Maintenance officer') && hasPermission('safety.manage')
+      case 'Suppliers':
+        return role === 'Transport manager' || role === 'Maintenance officer' || role === 'Accountant'
+      case 'Fuel & costs':
+        return role === 'Transport manager' || role === 'Accountant'
+      case 'Documents':
+        return ['Transport manager', 'HR manager', 'Accountant'].includes(role) && hasPermission('docs.verify')
+      case 'Reports':
+        return false
+      default:
+        return false
+    }
+  }
+
+  const canDeleteModule = (moduleName: string): boolean => {
+    const role = state.activeRole
+    if (role === 'School director') return true
+    if (role === 'Parent' || role === 'Driver' || role === 'Bus attendant' || role === 'Teacher') return false
+    switch (moduleName) {
+      case 'Students':
+      case 'Transport assignment':
+      case 'Trips & routes':
+      case 'Attendance':
+      case 'Class registers':
+        return role === 'Transport manager'
+      case 'Fleet':
+        return role === 'Transport manager' && hasPermission('fleet.manage')
+      case 'Drivers':
+        return role === 'Transport manager' || (role === 'HR manager' && hasPermission('drivers.hr'))
+      case 'Staff':
+      case 'Access control':
+        return role === 'HR manager' && hasPermission('drivers.hr')
+      case 'Inspections':
+      case 'Repairs':
+      case 'Inventory':
+        return (role === 'Transport manager' || role === 'Maintenance officer') && hasPermission('safety.manage')
+      case 'Suppliers':
+        return role === 'Transport manager' || role === 'Maintenance officer' || role === 'Accountant'
+      case 'Fuel & costs':
+        return role === 'Transport manager' || role === 'Accountant'
+      case 'Documents':
+        return ['Transport manager', 'HR manager', 'Accountant'].includes(role)
+      case 'Reports':
+        return false
+      default:
+        return false
+    }
   }
 
   const normalizePhone = (raw?: string) => (raw ?? '').replace(/\D+/g, '')
@@ -748,6 +951,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
   const value: SchoolOpsContextValue = useMemo(
     () => ({
       ...state,
+      hydrated,
       setActiveRole: (activeRole) => setState((prev) => ({ ...prev, activeRole })),
       setActiveParentId: (activeParentId) => setState((prev) => ({ ...prev, activeParentId })),
       setActiveDriverId: (activeDriverId) => setState((prev) => ({ ...prev, activeDriverId })),
@@ -761,7 +965,22 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       getBusCompliance,
       getBusFinancials,
       getDriverEligibility,
+      hasPermission,
+      toggleRolePermission: (role, permissionId, enabled) => {
+        setState((prev) => {
+          const current = prev.rolePermissions[role] ?? DEFAULT_ROLE_PERMISSIONS[role] ?? []
+          const nextList = enabled
+            ? Array.from(new Set([...current, permissionId]))
+            : current.filter((item) => item !== permissionId)
+          const rolePermissions = { ...prev.rolePermissions, [role]: nextList }
+          const audit = appendAudit(prev, 'Access control', 'ROLE_PERMISSION_UPDATED', 'ROLE', role, `${enabled ? 'Enabled' : 'Disabled'} ${permissionId} for ${role}.`)
+          return { ...prev, rolePermissions, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
       canViewModule,
+      canCreateModule,
+      canEditModule,
+      canDeleteModule,
       findExistingGuardian,
       getGuardiansForStudent,
       getStudentsForGuardian,
@@ -789,6 +1008,34 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           return { ...prev, vehicles: [newVeh, ...prev.vehicles], gpsDevices: [...prev.gpsDevices, newGps], auditLogs: [audit, ...prev.auditLogs] }
         })
         return newVeh
+      },
+
+      updateVehicle: (vehicleId, updates) => {
+        setState((prev) => {
+          const veh = prev.vehicles.find((v) => v.id === vehicleId)
+          const vehicles = prev.vehicles.map((v) => (v.id === vehicleId ? { ...v, ...updates } : v))
+          const gpsDevices =
+            updates.speedLimitKmh !== undefined
+              ? prev.gpsDevices.map((g) => (g.vehicleId === vehicleId ? { ...g, speedLimitKmh: updates.speedLimitKmh! } : g))
+              : prev.gpsDevices
+          const audit = appendAudit(prev, 'Fleet', 'VEHICLE_UPDATED', 'VEHICLE', vehicleId, `Updated vehicle details for ${updates.registrationNumber ?? veh?.registrationNumber ?? vehicleId}.`)
+          return { ...prev, vehicles, gpsDevices, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteVehicle: (vehicleId) => {
+        setState((prev) => {
+          const veh = prev.vehicles.find((v) => v.id === vehicleId)
+          const vehicles = prev.vehicles.filter((v) => v.id !== vehicleId)
+          const gpsDevices = prev.gpsDevices.filter((g) => g.vehicleId !== vehicleId)
+          const legalDocuments = prev.legalDocuments.filter((d) => d.vehicleId !== vehicleId)
+          const drivers = prev.drivers.map((d) => (d.assignedVehicleId === vehicleId ? { ...d, assignedVehicleId: null } : d))
+          const students = prev.students.map((s) => (s.assignedVehicleId === vehicleId ? { ...s, assignedVehicleId: '' } : s))
+          const assignments = prev.assignments.map((a) => (a.vehicleId === vehicleId && a.active ? { ...a, active: false, endDate: TODAY_ISO } : a))
+          const studentAssignments = prev.studentAssignments.map((a) => (a.vehicleId === vehicleId && a.active ? { ...a, active: false } : a))
+          const audit = appendAudit(prev, 'Fleet', 'VEHICLE_DELETED', 'VEHICLE', vehicleId, `Deleted vehicle ${veh?.registrationNumber ?? vehicleId} (${veh?.fleetNumber ?? ''}).`)
+          return { ...prev, vehicles, gpsDevices, legalDocuments, drivers, students, assignments, studentAssignments, auditLogs: [audit, ...prev.auditLogs] }
+        })
       },
 
       updateVehicleStatus: (vehicleId, status, reason) => {
@@ -947,6 +1194,24 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         })
       },
 
+      updateExpense: (expenseId, updates) => {
+        setState((prev) => {
+          const exp = prev.expenses.find((e) => e.id === expenseId)
+          const expenses = prev.expenses.map((e) => (e.id === expenseId ? { ...e, ...updates } : e))
+          const audit = appendAudit(prev, 'Fuel & costs', 'EXPENSE_UPDATED', 'EXPENSE', expenseId, `Updated expense ${updates.reference ?? exp?.reference ?? expenseId}.`)
+          return { ...prev, expenses, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteExpense: (expenseId) => {
+        setState((prev) => {
+          const exp = prev.expenses.find((e) => e.id === expenseId)
+          const expenses = prev.expenses.filter((e) => e.id !== expenseId)
+          const audit = appendAudit(prev, 'Fuel & costs', 'EXPENSE_DELETED', 'EXPENSE', expenseId, `Deleted expense ${exp?.reference ?? expenseId} (${formatTzs(exp?.amountTzs ?? 0)}).`)
+          return { ...prev, expenses, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
       updateExpenseApproval: (expenseId, status) => {
         setState((prev) => {
           const exp = prev.expenses.find((e) => e.id === expenseId)
@@ -965,6 +1230,29 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         return newDrv
       },
 
+      updateDriver: (driverId, updates) => {
+        setState((prev) => {
+          const drv = prev.drivers.find((d) => d.id === driverId)
+          const drivers = prev.drivers.map((d) => (d.id === driverId ? { ...d, ...updates } : d))
+          const audit = appendAudit(prev, 'Drivers', 'DRIVER_UPDATED', 'DRIVER', driverId, `Updated driver profile for ${updates.fullName ?? drv?.fullName ?? driverId}.`)
+          return { ...prev, drivers, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteDriver: (driverId) => {
+        setState((prev) => {
+          const drv = prev.drivers.find((d) => d.id === driverId)
+          const drivers = prev.drivers.filter((d) => d.id !== driverId)
+          const vehicles = prev.vehicles.map((v) => (v.assignedDriverId === driverId ? { ...v, assignedDriverId: null } : v))
+          const staffMembers = prev.staffMembers.map((m) => (m.linkedDriverId === driverId ? { ...m, linkedDriverId: undefined } : m))
+          const driverQualifications = prev.driverQualifications.filter((q) => q.driverId !== driverId)
+          const assignments = prev.assignments.map((a) => (a.driverId === driverId && a.active ? { ...a, active: false, endDate: TODAY_ISO } : a))
+          const studentAssignments = prev.studentAssignments.map((a) => (a.driverId === driverId && a.active ? { ...a, active: false } : a))
+          const audit = appendAudit(prev, 'Drivers', 'DRIVER_DELETED', 'DRIVER', driverId, `Deleted driver profile ${drv?.fullName ?? driverId} (${drv?.staffNumber ?? ''}).`)
+          return { ...prev, drivers, vehicles, staffMembers, driverQualifications, assignments, studentAssignments, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
       addStaffMember: (member) => {
         const newMember: StaffMember = { ...member, id: `stf-${Date.now()}` }
         setState((prev) => {
@@ -972,6 +1260,53 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           return { ...prev, staffMembers: [newMember, ...prev.staffMembers], auditLogs: [audit, ...prev.auditLogs] }
         })
         return newMember
+      },
+
+      updateStaffMember: (staffId, updates) => {
+        setState((prev) => {
+          const target = prev.staffMembers.find((m) => m.id === staffId)
+          const staffMembers = prev.staffMembers.map((m) => (m.id === staffId ? { ...m, ...updates } : m))
+          const drivers = target?.linkedDriverId
+            ? prev.drivers.map((d) =>
+                d.id === target.linkedDriverId
+                  ? {
+                      ...d,
+                      fullName: updates.fullName ?? d.fullName,
+                      staffNumber: updates.staffNumber ?? d.staffNumber,
+                      phone: updates.phone ?? d.phone,
+                      email: updates.email ?? d.email,
+                      branch: updates.branch ?? d.branch,
+                      employmentStatus:
+                        updates.status === 'On leave'
+                          ? 'On Leave'
+                          : updates.status === 'Suspended'
+                            ? 'Suspended'
+                            : updates.status === 'Active'
+                              ? 'Active'
+                              : d.employmentStatus,
+                    }
+                  : d,
+              )
+            : prev.drivers
+          const audit = appendAudit(prev, 'Staff & Access', 'STAFF_UPDATED', 'STAFF', staffId, `Updated staff record for ${updates.fullName ?? target?.fullName ?? staffId}.`)
+          return { ...prev, staffMembers, drivers, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteStaffMember: (staffId) => {
+        const target = state.staffMembers.find((m) => m.id === staffId)
+        if (target?.role === 'School director') {
+          const directorCount = state.staffMembers.filter((m) => m.role === 'School director').length
+          if (directorCount <= 1) {
+            return { ok: false, error: 'Cannot delete the last remaining School director account.' }
+          }
+        }
+        setState((prev) => {
+          const staffMembers = prev.staffMembers.filter((m) => m.id !== staffId)
+          const audit = appendAudit(prev, 'Staff & Access', 'STAFF_DELETED', 'STAFF', staffId, `Removed staff account ${target?.fullName ?? staffId} (${target?.staffNumber ?? ''}).`)
+          return { ...prev, staffMembers, auditLogs: [audit, ...prev.auditLogs] }
+        })
+        return { ok: true }
       },
 
       updateStaffRole: (emailOrId, role) => {
@@ -1013,9 +1348,13 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       },
 
       addStudent: (student) => {
-        const newStu: Student = { ...student, id: `stu-${Date.now()}` }
+        const cleanAdm = student.admissionNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(-8)
+        const baseToken = `GD-PASS-${cleanAdm || String(Date.now()).slice(-6)}`
+        const tokenExists = state.students.some((s) => s.qrCodeToken === baseToken)
+        const qrCodeToken = student.qrCodeToken || (tokenExists ? `${baseToken}-${String(Date.now()).slice(-3)}` : baseToken)
+        const newStu: Student = { ...student, id: `stu-${Date.now()}`, qrCodeToken }
         setState((prev) => {
-          const audit = appendAudit(prev, 'Students', 'STUDENT_ADDED', 'STUDENT', newStu.id, `Added ${newStu.fullName} (${newStu.admissionNumber}) to ${newStu.routeCode}.`)
+          const audit = appendAudit(prev, 'Students', 'STUDENT_ADDED', 'STUDENT', newStu.id, `Added ${newStu.fullName} (${newStu.admissionNumber}) with permanent QR pass ${qrCodeToken}.`)
           const classRegisters = prev.classRegisters.map((reg) =>
             !reg.submitted && reg.className.toLowerCase() === newStu.className.toLowerCase() && !reg.studentIds.includes(newStu.id)
               ? { ...reg, studentIds: [...reg.studentIds, newStu.id], entries: { ...reg.entries, [newStu.id]: null } }
@@ -1024,6 +1363,58 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           return { ...prev, students: [newStu, ...prev.students], classRegisters, auditLogs: [audit, ...prev.auditLogs] }
         })
         return newStu
+      },
+
+      updateStudent: (studentId, updates) => {
+        setState((prev) => {
+          const stu = prev.students.find((s) => s.id === studentId)
+          const students = prev.students.map((s) =>
+            s.id === studentId
+              ? {
+                  ...s,
+                  ...updates,
+                  // Preserve existing permanent QR token so printed cards remain reusable after route/class edits
+                  qrCodeToken: updates.qrCodeToken ?? s.qrCodeToken ?? `GD-PASS-${s.admissionNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(-8)}`,
+                }
+              : s,
+          )
+          const nextClassName = updates.className?.trim()
+          const classChanged = Boolean(stu && nextClassName && nextClassName.toLowerCase() !== stu.className.toLowerCase())
+          const classRegisters = classChanged && nextClassName
+            ? prev.classRegisters.map((reg) => {
+                if (reg.submitted) return reg
+                const matchesNew = reg.className.toLowerCase() === nextClassName.toLowerCase()
+                if (matchesNew && !reg.studentIds.includes(studentId)) {
+                  return { ...reg, studentIds: [...reg.studentIds, studentId], entries: { ...reg.entries, [studentId]: null } }
+                }
+                if (!matchesNew && reg.studentIds.includes(studentId)) {
+                  const nextEntries = { ...reg.entries }
+                  delete nextEntries[studentId]
+                  return { ...reg, studentIds: reg.studentIds.filter((id) => id !== studentId), entries: nextEntries }
+                }
+                return reg
+              })
+            : prev.classRegisters
+          const audit = appendAudit(prev, 'Students', 'STUDENT_UPDATED', 'STUDENT', studentId, `Updated student record for ${updates.fullName ?? stu?.fullName ?? studentId}.`)
+          return { ...prev, students, classRegisters, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteStudent: (studentId) => {
+        setState((prev) => {
+          const stu = prev.students.find((s) => s.id === studentId)
+          const students = prev.students.filter((s) => s.id !== studentId)
+          const guardianLinks = prev.guardianLinks.filter((l) => l.studentId !== studentId)
+          const studentAssignments = prev.studentAssignments.filter((a) => a.studentId !== studentId)
+          const classRegisters = prev.classRegisters.map((reg) => {
+            if (!reg.studentIds.includes(studentId)) return reg
+            const nextEntries = { ...reg.entries }
+            delete nextEntries[studentId]
+            return { ...reg, studentIds: reg.studentIds.filter((id) => id !== studentId), entries: nextEntries }
+          })
+          const audit = appendAudit(prev, 'Students', 'STUDENT_DELETED', 'STUDENT', studentId, `Removed student ${stu?.fullName ?? studentId} (${stu?.admissionNumber ?? ''}) from roster.`)
+          return { ...prev, students, guardianLinks, studentAssignments, classRegisters, auditLogs: [audit, ...prev.auditLogs] }
+        })
       },
 
       addTrip: (trip) => {
@@ -1041,6 +1432,37 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           return { ...prev, trips: [newTrip, ...prev.trips], auditLogs: [audit, ...prev.auditLogs] }
         })
         return { ok: true }
+      },
+
+      updateTrip: (tripId, updates) => {
+        if (updates.vehicleId) {
+          const comp = getBusCompliance(updates.vehicleId)
+          if (comp.tripBlocked) {
+            return { ok: false, error: `Trip blocked by policy: ${comp.blockReasons.join('; ')}` }
+          }
+        }
+        if (updates.driverId) {
+          const drv = getDriverEligibility(updates.driverId)
+          if (!drv.eligible) {
+            return { ok: false, error: `Driver blocked by policy: ${drv.reasons.join('; ')}` }
+          }
+        }
+        setState((prev) => {
+          const trip = prev.trips.find((t) => t.id === tripId)
+          const trips = prev.trips.map((t) => (t.id === tripId ? { ...t, ...updates } : t))
+          const audit = appendAudit(prev, 'Trips & routes', 'TRIP_UPDATED', 'TRIP', tripId, `Updated trip ${updates.name ?? trip?.name ?? tripId}.`)
+          return { ...prev, trips, auditLogs: [audit, ...prev.auditLogs] }
+        })
+        return { ok: true }
+      },
+
+      deleteTrip: (tripId) => {
+        setState((prev) => {
+          const trip = prev.trips.find((t) => t.id === tripId)
+          const trips = prev.trips.filter((t) => t.id !== tripId)
+          const audit = appendAudit(prev, 'Trips & routes', 'TRIP_DELETED', 'TRIP', tripId, `Deleted trip ${trip?.name ?? tripId} (${trip?.date ?? ''}).`)
+          return { ...prev, trips, auditLogs: [audit, ...prev.auditLogs] }
+        })
       },
 
       updateTripStatus: (tripId, status) => {
@@ -1135,22 +1557,31 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         return { ok: true, message: `${student.fullName} recorded for ${eventType} at ${time}.` }
       },
 
+      deleteAttendanceEvent: (eventId) => {
+        setState((prev) => {
+          const evt = prev.attendanceEvents.find((e) => e.id === eventId)
+          const attendanceEvents = prev.attendanceEvents.filter((e) => e.id !== eventId)
+          const audit = appendAudit(prev, 'Attendance', 'ATTENDANCE_EVENT_DELETED', 'STUDENT', evt?.studentId ?? eventId, `Removed ${evt?.eventType ?? 'attendance'} event (${evt?.eventDate ?? ''} ${evt?.timestamp ?? ''}).`)
+          return { ...prev, attendanceEvents, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
       syncOfflineEvents: () => {
-        let count = 0
+        const queuedCount = state.attendanceEvents.filter((e) => e.syncStatus === 'Queued offline').length
+        if (queuedCount === 0) return 0
         setState((prev) => {
           const queued = prev.attendanceEvents.filter((e) => e.syncStatus === 'Queued offline')
-          count = queued.length
-          if (count === 0) return prev
+          if (queued.length === 0) return prev
           const attendanceEvents = prev.attendanceEvents.map((e) =>
             e.syncStatus === 'Queued offline' ? { ...e, syncStatus: 'Synced' as const } : e,
           )
           const notificationLogs = prev.notificationLogs.map((n) =>
             n.deliveryStatus === 'Queued' ? { ...n, deliveryStatus: 'Delivered' as const } : n,
           )
-          const audit = appendAudit(prev, 'Bus attendance', 'OFFLINE_QUEUE_SYNCED', 'TRIP', 'sync', `Synced ${count} offline attendance events preserving original timestamps.`)
+          const audit = appendAudit(prev, 'Bus attendance', 'OFFLINE_QUEUE_SYNCED', 'TRIP', 'sync', `Synced ${queued.length} offline attendance events preserving original timestamps.`)
           return { ...prev, attendanceEvents, notificationLogs, auditLogs: [audit, ...prev.auditLogs] }
         })
-        return count
+        return queuedCount
       },
 
       addAttendanceCorrection: ({ originalEventId, correctedState, correctedTime, reason }) => {
@@ -1177,9 +1608,10 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       },
 
       uploadAttachment: (input) => {
+        const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
         const doc: DocumentAttachment = {
           ...input,
-          id: `att-${Date.now()}`,
+          id: `att-${uid}`,
           uploadedAt: TODAY_ISO,
           version: 1,
           verificationStatus: input.verificationStatus ?? 'Pending Verification',
@@ -1187,7 +1619,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => {
           const audit = appendAudit(prev, 'Documents', 'ATTACHMENT_UPLOADED', input.entityType, input.entityId, `Uploaded ${doc.fileName} (${doc.category}) · status ${doc.verificationStatus}.`)
           const nlog: NotificationLog = {
-            id: `nlog-${Date.now()}`,
+            id: `nlog-${uid}`,
             ruleId: 'nr-m15',
             audience: 'School Management',
             recipientName: 'Module Owner · Transport Manager',
@@ -1207,17 +1639,20 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         return doc
       },
 
-      replaceAttachment: (oldId, fileName, fileFormat, referenceNumber, expiryDate) => {
+      replaceAttachment: (oldId, fileName, fileFormat, referenceNumber, expiryDate, fileMeta) => {
         setState((prev) => {
           const old = prev.attachments.find((a) => a.id === oldId)
           if (!old) return prev
-          const newId = `att-${Date.now()}`
+          const newId = `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
           const replacement: DocumentAttachment = {
             ...old,
             id: newId,
             title: fileName,
             fileName,
             fileFormat,
+            fileSizeKb: fileMeta?.fileSizeKb ?? old.fileSizeKb,
+            mimeType: fileMeta?.mimeType,
+            dataUrl: fileMeta?.dataUrl,
             referenceNumber,
             issueDate: TODAY_ISO,
             expiryDate: expiryDate ?? old.expiryDate,
@@ -1247,6 +1682,15 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               : a,
           )
           const audit = appendAudit(prev, 'Documents', 'ATTACHMENT_VERIFIED', att?.entityType ?? 'DOCUMENT', att?.entityId ?? attachmentId, `${att?.fileName} marked ${status}.`)
+          return { ...prev, attachments, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteAttachment: (attachmentId) => {
+        setState((prev) => {
+          const att = prev.attachments.find((a) => a.id === attachmentId)
+          const attachments = prev.attachments.filter((a) => a.id !== attachmentId)
+          const audit = appendAudit(prev, 'Documents', 'ATTACHMENT_DELETED', att?.entityType ?? 'DOCUMENT', att?.entityId ?? attachmentId, `Deleted document attachment ${att?.fileName ?? attachmentId}.`)
           return { ...prev, attachments, auditLogs: [audit, ...prev.auditLogs] }
         })
       },
@@ -1340,6 +1784,35 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         })
       },
 
+      updateInspection: (inspectionId, updates) => {
+        setState((prev) => {
+          const ins = prev.inspections.find((i) => i.id === inspectionId)
+          const inspections = prev.inspections.map((i) => (i.id === inspectionId ? { ...i, ...updates } : i))
+          const nextVehicleId = updates.vehicleId ?? ins?.vehicleId
+          const nextResult = updates.result ?? ins?.result
+          const vehicles = nextVehicleId && nextResult
+            ? prev.vehicles.map((v) =>
+                v.id === nextVehicleId
+                  ? nextResult !== 'Good'
+                    ? { ...v, criticalDefectOpen: true, status: 'Restricted – Safety Defect' as const }
+                    : v
+                  : v,
+              )
+            : prev.vehicles
+          const audit = appendAudit(prev, 'Inspections', 'INSPECTION_UPDATED', 'VEHICLE', nextVehicleId ?? inspectionId, `Updated inspection (${updates.date ?? ins?.date ?? ''}): ${nextResult ?? ''}.`)
+          return { ...prev, inspections, vehicles, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteInspection: (inspectionId) => {
+        setState((prev) => {
+          const ins = prev.inspections.find((i) => i.id === inspectionId)
+          const inspections = prev.inspections.filter((i) => i.id !== inspectionId)
+          const audit = appendAudit(prev, 'Inspections', 'INSPECTION_DELETED', 'VEHICLE', ins?.vehicleId ?? inspectionId, `Deleted inspection record (${ins?.date ?? ''} ${ins?.time ?? ''}).`)
+          return { ...prev, inspections, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
       addRepair: (repair) => {
         setState((prev) => {
           const newRep: RepairJob = { ...repair, id: `rep-${Date.now()}` }
@@ -1357,6 +1830,38 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
             : prev.vehicles
           const audit = appendAudit(prev, 'Repairs', 'REPAIR_REPORTED', 'VEHICLE', repair.vehicleId, `Repair ${repair.jobCode} (${repair.priority}): ${repair.issue}`)
           return { ...prev, repairs: [newRep, ...prev.repairs], vehicles, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      updateRepair: (repairId, updates) => {
+        setState((prev) => {
+          const rep = prev.repairs.find((r) => r.id === repairId)
+          const repairs = prev.repairs.map((r) => (r.id === repairId ? { ...r, ...updates } : r))
+          const targetVehId = updates.vehicleId ?? rep?.vehicleId
+          const nextStatus = updates.status ?? rep?.status
+          let vehicles = prev.vehicles
+          if (targetVehId && nextStatus === 'Cleared') {
+            vehicles = prev.vehicles.map((v) =>
+              v.id === targetVehId
+                ? {
+                    ...v,
+                    criticalDefectOpen: false,
+                    status: v.status === 'Restricted – Safety Defect' || v.status === 'Under Maintenance' ? 'Available' : v.status,
+                  }
+                : v,
+            )
+          }
+          const audit = appendAudit(prev, 'Repairs', 'REPAIR_UPDATED', 'VEHICLE', targetVehId ?? repairId, `Updated repair job ${updates.jobCode ?? rep?.jobCode ?? repairId}.`)
+          return { ...prev, repairs, vehicles, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteRepair: (repairId) => {
+        setState((prev) => {
+          const rep = prev.repairs.find((r) => r.id === repairId)
+          const repairs = prev.repairs.filter((r) => r.id !== repairId)
+          const audit = appendAudit(prev, 'Repairs', 'REPAIR_DELETED', 'VEHICLE', rep?.vehicleId ?? repairId, `Deleted repair job ${rep?.jobCode ?? repairId}.`)
+          return { ...prev, repairs, auditLogs: [audit, ...prev.auditLogs] }
         })
       },
 
@@ -1396,6 +1901,24 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         })
       },
 
+      updateInventoryPart: (partId, updates) => {
+        setState((prev) => {
+          const part = prev.inventory.find((p) => p.id === partId)
+          const inventory = prev.inventory.map((p) => (p.id === partId ? { ...p, ...updates } : p))
+          const audit = appendAudit(prev, 'Inventory', 'STOCK_UPDATED', 'INVENTORY', partId, `Updated stock item ${updates.name ?? part?.name ?? partId} (${updates.code ?? part?.code ?? ''}).`)
+          return { ...prev, inventory, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteInventoryPart: (partId) => {
+        setState((prev) => {
+          const part = prev.inventory.find((p) => p.id === partId)
+          const inventory = prev.inventory.filter((p) => p.id !== partId)
+          const audit = appendAudit(prev, 'Inventory', 'STOCK_DELETED', 'INVENTORY', partId, `Deleted stock item ${part?.name ?? partId} (${part?.code ?? ''}).`)
+          return { ...prev, inventory, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
       addSupplier: (supplier) => {
         const newSup: Supplier = { ...supplier, id: `sup-${Date.now()}` }
         setState((prev) => {
@@ -1407,6 +1930,24 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           }
         })
         return newSup
+      },
+
+      updateSupplier: (supplierId, updates) => {
+        setState((prev) => {
+          const sup = prev.suppliers.find((s) => s.id === supplierId)
+          const suppliers = prev.suppliers.map((s) => (s.id === supplierId ? { ...s, ...updates } : s))
+          const audit = appendAudit(prev, 'Suppliers', 'SUPPLIER_UPDATED', 'SUPPLIER', supplierId, `Updated supplier ${updates.name ?? sup?.name ?? supplierId}.`)
+          return { ...prev, suppliers, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteSupplier: (supplierId) => {
+        setState((prev) => {
+          const sup = prev.suppliers.find((s) => s.id === supplierId)
+          const suppliers = prev.suppliers.filter((s) => s.id !== supplierId)
+          const audit = appendAudit(prev, 'Suppliers', 'SUPPLIER_DELETED', 'SUPPLIER', supplierId, `Removed supplier ${sup?.name ?? supplierId} (${sup?.supplierCode ?? ''}).`)
+          return { ...prev, suppliers, auditLogs: [audit, ...prev.auditLogs] }
+        })
       },
 
       updateSupplierStatus: (supplierId, status) => {
@@ -1442,6 +1983,15 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => {
           const classRegisters = prev.classRegisters.map((reg) => (reg.id === sessionId ? { ...reg, ...updates } : reg))
           const audit = appendAudit(prev, 'Class registers', 'CLASS_REGISTER_UPDATED', 'CLASS_REGISTER', sessionId, `Updated register session details (${updates.className ?? sessionId}).`)
+          return { ...prev, classRegisters, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteClassRegister: (sessionId) => {
+        setState((prev) => {
+          const reg = prev.classRegisters.find((r) => r.id === sessionId)
+          const classRegisters = prev.classRegisters.filter((r) => r.id !== sessionId)
+          const audit = appendAudit(prev, 'Class registers', 'CLASS_REGISTER_DELETED', 'CLASS_REGISTER', sessionId, `Deleted class register ${reg?.className ?? sessionId} (${reg?.date ?? ''}).`)
           return { ...prev, classRegisters, auditLogs: [audit, ...prev.auditLogs] }
         })
       },
@@ -1574,12 +2124,16 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       },
 
       notifyAbsentClassGuardians: (sessionId, channel, customNote) => {
-        let sentCount = 0
+        const targetReg = state.classRegisters.find((r) => r.id === sessionId)
+        const targetAbsentIds = targetReg
+          ? targetReg.studentIds.filter((id) => targetReg.entries[id] === 'Absent' || targetReg.entries[id] === 'Sick')
+          : []
+        const sentCount = targetAbsentIds.length
+        if (sentCount === 0) return 0
         setState((prev) => {
           const reg = prev.classRegisters.find((r) => r.id === sessionId)
           if (!reg) return prev
           const absentIds = reg.studentIds.filter((id) => reg.entries[id] === 'Absent' || reg.entries[id] === 'Sick')
-          sentCount = absentIds.length
           if (absentIds.length === 0) return prev
           const newLogs: NotificationLog[] = absentIds.map((id, idx) => {
             const stu = prev.students.find((s) => s.id === id)
@@ -1621,9 +2175,17 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           state.vehicles[0]
         const primaryG = input.guardians.find((g) => g.isPrimaryContact) ?? input.guardians[0]
 
+        const existingStu = input.existingStudentId ? state.students.find((s) => s.id === input.existingStudentId) : undefined
         const matchedPrimaryExisting = primaryG ? findExistingGuardian(primaryG.phone, primaryG.email) : undefined
         const primaryParentId = matchedPrimaryExisting?.id ?? `par-${nowStamp}-0`
-        const qrCodeToken = `GD-QR-${input.student.admissionNumber.replace(/[^A-Z0-9]/gi, '').slice(-6)}-${input.transport.requiresTransport ? input.transport.routeCode : 'DAY'}`
+        const cleanAdm = input.student.admissionNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(-8)
+        const baseToken = `GD-PASS-${cleanAdm || String(nowStamp).slice(-6)}`
+        const collision = state.students.some((s) => s.id !== studentId && s.qrCodeToken === baseToken)
+        // Keep existing permanent QR pass token untouched when updating route, class, or bus
+        const qrCodeToken = existingStu?.qrCodeToken || (collision ? `${baseToken}-${String(nowStamp).slice(-3)}` : baseToken)
+
+        const resolvedPhotoDataUrl =
+          'photoDataUrl' in input.student ? input.student.photoDataUrl : existingStu?.photoDataUrl
 
         const studentRecord: Student = {
           id: studentId,
@@ -1632,6 +2194,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           dateOfBirth: input.student.dateOfBirth,
           gender: input.student.gender,
           photoName: input.student.photoName,
+          photoDataUrl: resolvedPhotoDataUrl,
           className: input.student.className,
           academicYear: input.student.academicYear || '2026',
           branch: input.student.branch || 'Main Campus',
@@ -1654,8 +2217,28 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           status: input.saveAsDraft ? 'Draft' : input.student.status,
         }
 
-        let linkedGuardiansCount = 0
+        const validGuardians = !input.saveAsDraft
+          ? input.guardians.filter((gIn) => gIn.fullName.trim().length > 0)
+          : []
+        const linkedGuardiansCount = validGuardians.length
+        const seenNewKeys: Array<{ phone: string; email: string }> = []
         let newInvitationsCount = 0
+        validGuardians.forEach((gIn) => {
+          const cleanPhone = normalizePhone(gIn.phone)
+          const cleanEmail = gIn.email.trim().toLowerCase()
+          const matchedState = state.guardians.some((g) => {
+            const gp = normalizePhone(g.phone)
+            const ge = g.email.trim().toLowerCase()
+            return (cleanPhone.length >= 6 && gp === cleanPhone) || (cleanEmail && ge === cleanEmail)
+          })
+          const matchedLocal = seenNewKeys.some(
+            (k) => (cleanPhone.length >= 6 && k.phone === cleanPhone) || (cleanEmail && k.email === cleanEmail),
+          )
+          if (!matchedState && !matchedLocal) {
+            newInvitationsCount++
+            seenNewKeys.push({ phone: cleanPhone, email: cleanEmail })
+          }
+        })
 
         setState((prev) => {
           const existsStudent = prev.students.some((s) => s.id === studentId)
@@ -1714,7 +2297,6 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
                   expiresAt: '2026-12-15 23:59 EAT',
                 }
                 nextInvs = [inv, ...nextInvs]
-                newInvitationsCount++
 
                 // Secure notification: single-use activation link + OTP instruction (never a plaintext password!)
                 nextNotifs = [
@@ -1747,37 +2329,34 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               const alreadyLinked = nextLinks.some(
                 (l) => l.guardianId === guardian!.id && l.studentId === studentId && l.approvalStatus !== 'Revoked',
               )
-              if (!alreadyLinked) {
-                nextLinks = [
-                  {
-                    id: `glink-${nowStamp}-${idx}`,
-                    guardianId: guardian.id,
-                    studentId,
-                    relationship: gIn.relationship,
-                    accessLevel: gIn.accessLevel,
-                    isPrimaryContact: gIn.isPrimaryContact,
-                    emergencyContact: gIn.emergencyContact,
-                    approvalStatus: 'Approved',
-                    permissions: gIn.permissions,
-                    createdAt: TODAY_ISO,
-                  },
-                  ...nextLinks,
-                ]
-              } else {
-                nextLinks = nextLinks.map((l) =>
-                  l.guardianId === guardian!.id && l.studentId === studentId
-                    ? {
-                        ...l,
-                        relationship: gIn.relationship,
-                        accessLevel: gIn.accessLevel,
-                        isPrimaryContact: gIn.isPrimaryContact,
-                        emergencyContact: gIn.emergencyContact,
-                        permissions: gIn.permissions,
-                      }
-                    : l,
-                )
-              }
-              linkedGuardiansCount++
+              nextLinks = alreadyLinked
+                ? nextLinks.map((l) =>
+                    l.guardianId === guardian!.id && l.studentId === studentId
+                      ? {
+                          ...l,
+                          relationship: gIn.relationship,
+                          accessLevel: gIn.accessLevel,
+                          isPrimaryContact: gIn.isPrimaryContact,
+                          emergencyContact: gIn.emergencyContact,
+                          permissions: gIn.permissions,
+                        }
+                      : l,
+                  )
+                : [
+                    {
+                      id: `glink-${nowStamp}-${idx}`,
+                      guardianId: guardian.id,
+                      studentId,
+                      relationship: gIn.relationship,
+                      accessLevel: gIn.accessLevel,
+                      isPrimaryContact: gIn.isPrimaryContact,
+                      emergencyContact: gIn.emergencyContact,
+                      approvalStatus: 'Approved',
+                      permissions: gIn.permissions,
+                      createdAt: TODAY_ISO,
+                    },
+                    ...nextLinks,
+                  ]
             })
           }
 
@@ -1842,8 +2421,26 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       },
 
       bulkImportStudents: (rows) => {
-        let importedCount = 0
+        const validRows = rows.filter((row) => row.fullName.trim() && row.admissionNumber.trim())
+        const importedCount = validRows.length
+        const seenBulkGuardians: Array<{ phone: string; email: string }> = []
         let invitationsQueued = 0
+        validRows.forEach((row) => {
+          const cleanPhone = normalizePhone(row.guardianPhone)
+          const cleanEmail = row.guardianEmail.trim().toLowerCase()
+          const matchedState = state.guardians.some((g) => {
+            const gp = normalizePhone(g.phone)
+            const ge = g.email.trim().toLowerCase()
+            return (cleanPhone.length >= 6 && gp === cleanPhone) || (cleanEmail && ge === cleanEmail)
+          })
+          const matchedLocal = seenBulkGuardians.some(
+            (k) => (cleanPhone.length >= 6 && k.phone === cleanPhone) || (cleanEmail && k.email === cleanEmail),
+          )
+          if (!matchedState && !matchedLocal) {
+            invitationsQueued++
+            seenBulkGuardians.push({ phone: cleanPhone, email: cleanEmail })
+          }
+        })
         const baseTs = Date.now()
 
         setState((prev) => {
@@ -1899,7 +2496,6 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
                 },
                 ...nextInvs,
               ]
-              invitationsQueued++
             }
 
             const newStu: Student = {
@@ -1917,7 +2513,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               serviceDirection: 'Both',
               scheduleDays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
               transportStartDate: TODAY_ISO,
-              qrCodeToken: `GD-QR-${row.admissionNumber.replace(/[^A-Z0-9]/gi, '').slice(-6)}`,
+              qrCodeToken: `GD-PASS-${row.admissionNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(-8) || `${String(baseTs).slice(-4)}${idx}`}`,
               assignedVehicleId: routeBus?.id ?? 'veh-001',
               parentId: guardian.id,
               guardianName: guardian.fullName,
@@ -1964,7 +2560,6 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
                 ...nextAssignments,
               ]
             }
-            importedCount++
           })
 
           const audit = appendAudit(
@@ -2046,6 +2641,32 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => {
           const audit = appendAudit(prev, 'Transport assignment', 'ROUTE_CREATED', 'ROUTE', route.code, `Created route ${route.code} · ${route.name} (${route.stops.length} stops).`)
           return { ...prev, routes: [route, ...prev.routes], auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      updateTransportRoute: (code, updates) => {
+        setState((prev) => {
+          const r = prev.routes.find((x) => x.code === code)
+          const routes = prev.routes.map((x) => (x.code === code ? { ...x, ...updates } : x))
+          const audit = appendAudit(prev, 'Transport assignment', 'ROUTE_UPDATED', 'ROUTE', code, `Updated route ${code} · ${updates.name ?? r?.name ?? ''}.`)
+          return { ...prev, routes, auditLogs: [audit, ...prev.auditLogs] }
+        })
+      },
+
+      deleteTransportRoute: (code) => {
+        setState((prev) => {
+          const r = prev.routes.find((x) => x.code === code)
+          const routes = prev.routes.filter((x) => x.code !== code)
+          const vehicles = prev.vehicles.map((v) => (v.assignedRouteCode === code ? { ...v, assignedRouteCode: null } : v))
+          const students = prev.students.map((s) =>
+            s.routeCode === code
+              ? { ...s, routeCode: 'UNASSIGNED', assignedStop: 'Route removed — reassign stop', assignedVehicleId: '' }
+              : s,
+          )
+          const studentAssignments = prev.studentAssignments.map((a) => (a.routeCode === code && a.active ? { ...a, active: false } : a))
+          const assignments = prev.assignments.map((a) => (a.routeCode === code && a.active ? { ...a, active: false, endDate: TODAY_ISO } : a))
+          const audit = appendAudit(prev, 'Transport assignment', 'ROUTE_DELETED', 'ROUTE', code, `Deleted route ${code} · ${r?.name ?? ''}.`)
+          return { ...prev, routes, vehicles, students, studentAssignments, assignments, auditLogs: [audit, ...prev.auditLogs] }
         })
       },
 
@@ -2434,7 +3055,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         })
       },
     }),
-    [state],
+    [state, hydrated],
   )
 
   return <SchoolOpsContext.Provider value={value}>{children}</SchoolOpsContext.Provider>

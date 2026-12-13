@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import {
   CheckCircle2, Download, Eye, FileSpreadsheet, FileText,
-  History, Image as ImageIcon, Plus, RefreshCw, ShieldAlert, XCircle,
+  History, Image as ImageIcon, Plus, RefreshCw, ShieldAlert, Trash2, XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -13,6 +13,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  DocumentPreviewDialog,
+  detectFileFormat,
+  readUploadedFile,
+  triggerAttachmentDownload,
+  type UploadedFilePayload,
+} from '@/components/school-ops/document-preview'
 import { daysUntil, useSchoolOps } from '@/lib/school-ops/store'
 import type { AttachmentEntityType, DocumentAttachment, DocumentVerificationStatus } from '@/lib/school-ops/types'
 import { cn } from '@/lib/utils'
@@ -36,9 +43,14 @@ export function DocumentCenterModule() {
     driverIncidents,
     notificationLogs,
     activeRole,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
+    hasPermission,
     uploadAttachment,
     replaceAttachment,
     verifyAttachment,
+    deleteAttachment,
     logAttachmentDownload,
   } = useSchoolOps()
 
@@ -57,6 +69,7 @@ export function DocumentCenterModule() {
   const [uIssueDate, setUIssueDate] = useState('2026-12-12')
   const [uExpiry, setUExpiry] = useState('2027-12-31')
   const [uNotes, setUNotes] = useState('')
+  const [uUploadedFiles, setUUploadedFiles] = useState<UploadedFilePayload[]>([])
 
   const [previewDoc, setPreviewDoc] = useState<DocumentAttachment | null>(null)
   const [replaceDoc, setReplaceDoc] = useState<DocumentAttachment | null>(null)
@@ -64,8 +77,13 @@ export function DocumentCenterModule() {
   const [repFormat, setRepFormat] = useState<DocumentAttachment['fileFormat']>('PDF')
   const [repRef, setRepRef] = useState('')
   const [repExpiry, setRepExpiry] = useState('2027-12-31')
+  const [repFileMeta, setRepFileMeta] = useState<UploadedFilePayload | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DocumentAttachment | null>(null)
 
-  const canVerify = ['School director', 'Transport manager', 'HR manager', 'Accountant'].includes(activeRole)
+  const canUpload = canCreateModule('Documents')
+  const canEditDoc = canEditModule('Documents')
+  const canDeleteDoc = canDeleteModule('Documents')
+  const canVerify = hasPermission('docs.verify')
 
   const filteredDocs = useMemo(() => {
     return attachments.filter((doc) => {
@@ -113,15 +131,9 @@ export function DocumentCenterModule() {
     return []
   }, [uEntityType, vehicles, drivers, students, repairs, expenses, trips, driverIncidents, notificationLogs])
 
-  const detectFormatFromName = (name: string): DocumentAttachment['fileFormat'] => {
-    const lower = name.toLowerCase()
-    if (lower.endsWith('.jpg')) return 'JPG'
-    if (lower.endsWith('.jpeg')) return 'JPEG'
-    if (lower.endsWith('.png')) return 'PNG'
-    if (lower.endsWith('.docx')) return 'DOCX'
-    if (lower.endsWith('.xlsx')) return 'XLSX'
-    return 'PDF'
-  }
+  const effectiveEntityId = entityOptions.some((o) => o.id === uEntityId)
+    ? uEntityId
+    : (entityOptions[0]?.id ?? '')
 
   const handleUpload = () => {
     const fileNames = uFilesText.split(',').map((f) => f.trim()).filter(Boolean)
@@ -129,17 +141,26 @@ export function DocumentCenterModule() {
       toast.error('Select or enter at least one file name and a reference number.')
       return
     }
-    const label = entityOptions.find((o) => o.id === uEntityId)?.label ?? uEntityId
-    fileNames.forEach((fileName) => {
+    if (!effectiveEntityId) {
+      toast.error('Select a valid linked record before uploading.')
+      return
+    }
+    const label = entityOptions.find((o) => o.id === effectiveEntityId)?.label ?? effectiveEntityId
+    fileNames.forEach((fileName, idx) => {
+      const matched =
+        uUploadedFiles.find((f) => f.fileName === fileName) ??
+        (uUploadedFiles.length === fileNames.length ? uUploadedFiles[idx] : undefined)
       uploadAttachment({
         entityType: uEntityType,
-        entityId: uEntityId,
+        entityId: effectiveEntityId,
         entityLabel: label,
         title: fileName,
         category: uCategory,
         fileName,
-        fileFormat: detectFormatFromName(fileName) || uFormat,
-        fileSizeKb: uFileSizeKb,
+        fileFormat: matched?.fileFormat ?? detectFileFormat(fileName) ?? uFormat,
+        fileSizeKb: matched?.fileSizeKb ?? uFileSizeKb,
+        mimeType: matched?.mimeType,
+        dataUrl: matched?.dataUrl,
         referenceNumber: uRef.trim(),
         issueDate: uIssueDate || '2026-12-12',
         expiryDate: uExpiry || undefined,
@@ -149,6 +170,7 @@ export function DocumentCenterModule() {
     })
     setUploadOpen(false)
     setUFilesText('')
+    setUUploadedFiles([])
     setURef('')
     setUNotes('')
     toast.success(`Uploaded ${fileNames.length} file(s) as Pending Verification.`)
@@ -159,15 +181,30 @@ export function DocumentCenterModule() {
       toast.error('Enter replacement file name and reference number.')
       return
     }
-    replaceAttachment(replaceDoc.id, repFileName.trim(), repFormat, repRef.trim(), repExpiry)
+    replaceAttachment(
+      replaceDoc.id,
+      repFileName.trim(),
+      repFileMeta?.fileFormat ?? repFormat,
+      repRef.trim(),
+      repExpiry,
+      repFileMeta
+        ? {
+            fileSizeKb: repFileMeta.fileSizeKb,
+            mimeType: repFileMeta.mimeType,
+            dataUrl: repFileMeta.dataUrl,
+          }
+        : undefined,
+    )
     setReplaceDoc(null)
     setRepFileName('')
+    setRepFileMeta(null)
     setRepRef('')
     toast.success('Document replaced. Previous version marked Superseded.')
   }
 
   const handleDownload = (doc: DocumentAttachment) => {
     logAttachmentDownload(doc.id)
+    triggerAttachmentDownload(doc)
     toast.success(`Secure download logged for ${doc.fileName}.`)
   }
 
@@ -191,9 +228,11 @@ export function DocumentCenterModule() {
           </p>
         </div>
         <div className="welcome-actions">
-          <Button className="primary-action" onClick={() => setUploadOpen(true)}>
-            <Plus data-icon="inline-start" /> Upload attachments
-          </Button>
+          {canUpload && (
+            <Button className="primary-action" onClick={() => setUploadOpen(true)}>
+              <Plus data-icon="inline-start" /> Upload attachments
+            </Button>
+          )}
         </div>
       </div>
 
@@ -271,6 +310,11 @@ export function DocumentCenterModule() {
             </CardHeader>
 
             <CardContent className="space-y-2.5">
+              {filteredDocs.length === 0 && (
+                <div className="rounded-xl border border-dashed border-[#dce5df] bg-[#f8faf8] py-8 text-center text-[11px] text-[#76857f]">
+                  No documents match the current search or filters.
+                </div>
+              )}
               {filteredDocs.map((doc) => {
                 const dLeft = daysUntil(doc.expiryDate)
                 return (
@@ -281,9 +325,16 @@ export function DocumentCenterModule() {
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <strong className="text-[12px] text-[#19332e]">{doc.fileName}</strong>
+                          <button
+                            type="button"
+                            onClick={() => setPreviewDoc(doc)}
+                            className="text-left text-[12px] font-bold text-[#19332e] hover:text-[#176f5f] hover:underline"
+                          >
+                            {doc.fileName}
+                          </button>
                           <Badge variant="secondary" className="text-[8px]">v{doc.version}</Badge>
                           <Badge variant="outline" className="text-[8px]">{doc.entityType}</Badge>
+                          {doc.dataUrl && <Badge variant="secondary" className="bg-[#e8f3ee] text-[8px] text-[#176f5f]">Uploaded file</Badge>}
                         </div>
                         <div className="mt-0.5 text-[10px] text-[#52645e]">
                           {doc.entityLabel} · {doc.category} · Ref <span className="font-mono">{doc.referenceNumber}</span> · Uploaded {doc.uploadedAt} by {doc.uploadedBy}
@@ -311,7 +362,7 @@ export function DocumentCenterModule() {
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => handleDownload(doc)}>
                         <Download className="mr-1 h-3 w-3" /> Download
                       </Button>
-                      {doc.verificationStatus !== 'Superseded' && (
+                      {(canEditDoc || canUpload) && doc.verificationStatus !== 'Superseded' && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -335,6 +386,16 @@ export function DocumentCenterModule() {
                             <XCircle className="mr-1 h-3 w-3" /> Reject
                           </Button>
                         </>
+                      )}
+                      {canDeleteDoc && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]"
+                          onClick={() => setDeleteTarget(doc)}
+                        >
+                          <Trash2 className="mr-1 h-3 w-3" /> Delete
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -405,7 +466,7 @@ export function DocumentCenterModule() {
             </div>
             <div className="record-form-field">
               <label>Linked record</label>
-              <Select value={uEntityId} onValueChange={(v) => setUEntityId(v ?? uEntityId)}>
+              <Select value={effectiveEntityId} onValueChange={(v) => setUEntityId(v ?? effectiveEntityId)}>
                 <SelectTrigger>
                   <SelectValue>{(val: string | null) => entityOptions.find((o) => o.id === val)?.label ?? 'Select record'}</SelectValue>
                 </SelectTrigger>
@@ -445,12 +506,18 @@ export function DocumentCenterModule() {
                 type="file"
                 multiple
                 accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const files = Array.from(e.target.files ?? [])
                   if (files.length > 0) {
                     setUFilesText(files.map((f) => f.name).join(', '))
-                    setUFormat(detectFormatFromName(files[0].name))
-                    setUFileSizeKb(Math.max(12, Math.round(files[0].size / 1024)))
+                    setUFormat(detectFileFormat(files[0].name, files[0].type))
+                    setUFileSizeKb(Math.max(1, Math.round(files[0].size / 1024)))
+                    try {
+                      const payloads = await Promise.all(files.map((f) => readUploadedFile(f)))
+                      setUUploadedFiles(payloads)
+                    } catch {
+                      toast.error('Could not read selected file contents.')
+                    }
                   }
                 }}
               />
@@ -472,7 +539,15 @@ export function DocumentCenterModule() {
       </Dialog>
 
       {/* Replace Version Dialog */}
-      <Dialog open={Boolean(replaceDoc)} onOpenChange={(o) => !o && setReplaceDoc(null)}>
+      <Dialog
+        open={Boolean(replaceDoc)}
+        onOpenChange={(o) => {
+          if (!o) {
+            setReplaceDoc(null)
+            setRepFileMeta(null)
+          }
+        }}
+      >
         <DialogContent className="action-dialog">
           <DialogHeader>
             <DialogTitle>Replace document (new version)</DialogTitle>
@@ -486,11 +561,17 @@ export function DocumentCenterModule() {
               <Input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png,.docx,.xlsx"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0]
                   if (f) {
                     setRepFileName(f.name)
-                    setRepFormat(detectFormatFromName(f.name))
+                    setRepFormat(detectFileFormat(f.name, f.type))
+                    try {
+                      const payload = await readUploadedFile(f)
+                      setRepFileMeta(payload)
+                    } catch {
+                      toast.error('Could not read replacement file.')
+                    }
                   }
                 }}
               />
@@ -525,34 +606,35 @@ export function DocumentCenterModule() {
       </Dialog>
 
       {/* Preview Dialog */}
-      <Dialog open={Boolean(previewDoc)} onOpenChange={(o) => !o && setPreviewDoc(null)}>
+      <DocumentPreviewDialog
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        onDownload={handleDownload}
+      />
+
+      {/* Delete Attachment Confirmation */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <DialogContent className="action-dialog">
           <DialogHeader>
-            <DialogTitle>{previewDoc?.fileName}</DialogTitle>
+            <DialogTitle>Delete document {deleteTarget?.fileName}?</DialogTitle>
             <DialogDescription>
-              {previewDoc?.entityLabel} · Version {previewDoc?.version} · {previewDoc?.fileFormat} ({previewDoc?.fileSizeKb} KB)
+              This removes the attachment ({deleteTarget?.referenceNumber}) from the vault and logs the deletion in the audit trail.
             </DialogDescription>
           </DialogHeader>
-          {previewDoc && (
-            <div className="space-y-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-4 text-[11px]">
-              <div className="grid grid-cols-2 gap-2">
-                <div><span className="text-[9px] text-[#76857f]">Category</span><div className="font-semibold">{previewDoc.category}</div></div>
-                <div><span className="text-[9px] text-[#76857f]">Reference</span><div className="font-mono font-semibold">{previewDoc.referenceNumber}</div></div>
-                <div><span className="text-[9px] text-[#76857f]">Uploaded by</span><div>{previewDoc.uploadedBy} ({previewDoc.uploadedAt})</div></div>
-                <div><span className="text-[9px] text-[#76857f]">Verification status</span><div className="font-semibold">{previewDoc.verificationStatus}</div></div>
-              </div>
-              <div className="rounded-lg border border-dashed border-[#c7d6cd] bg-white p-6 text-center text-[10px] text-[#76857f]">
-                Protected school storage preview ({previewDoc.fileFormat}) — Private storage path hidden from public URLs.
-              </div>
-            </div>
-          )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPreviewDoc(null)}>Close</Button>
-            {previewDoc && (
-              <Button className="primary-action" onClick={() => handleDownload(previewDoc)}>
-                <Download className="mr-1.5 h-3.5 w-3.5" /> Log &amp; Download
-              </Button>
-            )}
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteTarget) return
+                const name = deleteTarget.fileName
+                deleteAttachment(deleteTarget.id)
+                setDeleteTarget(null)
+                toast.success(`Deleted ${name}.`)
+              }}
+            >
+              Delete document
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

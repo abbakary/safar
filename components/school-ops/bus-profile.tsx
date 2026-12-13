@@ -3,9 +3,9 @@
 import { useMemo, useState } from 'react'
 import {
   AlertTriangle, ArrowLeft, Bus, Check, CheckCircle2, ClipboardCheck,
-  Clock3, DollarSign, FileCheck2, FilePlus2, Fuel, Gauge, History,
+  Clock3, DollarSign, Edit3, Eye, FileCheck2, FilePlus2, Fuel, Gauge, History,
   MapPin, Plus, Radio, ShieldAlert, ShieldCheck, SlidersHorizontal,
-  Users, WifiOff, Wrench, XCircle,
+  Trash2, Users, WifiOff, Wrench, XCircle,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -18,10 +18,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
+import {
+  DocumentPreviewDialog,
+  readUploadedFile,
+  triggerAttachmentDownload,
+  type UploadedFilePayload,
+} from '@/components/school-ops/document-preview'
 import { SupplierPicker } from '@/components/school-ops/supplier-picker'
 import { daysUntil, formatTzs, useSchoolOps } from '@/lib/school-ops/store'
 import type {
   BusOperationalStatus,
+  DocumentAttachment,
   ExpenseCategory,
   OwnershipType,
   Supplier,
@@ -86,7 +93,12 @@ export function FleetModule({
     getBusFinancials,
     getBusRequirements,
     getDriverEligibility,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
     addVehicle,
+    updateVehicle,
+    deleteVehicle,
     updateVehicleStatus,
     updateVehicleSpeedLimit,
     assignDriverToVehicle,
@@ -100,6 +112,10 @@ export function FleetModule({
     resolveDeviation,
     addTrip,
   } = useSchoolOps()
+
+  const canCreateFleet = canCreateModule('Fleet & buses')
+  const canEditFleet = canEditModule('Fleet & buses')
+  const canDeleteFleet = canDeleteModule('Fleet & buses')
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -125,6 +141,70 @@ export function FleetModule({
   const [newSpeedLimit, setNewSpeedLimit] = useState('50')
   const [newAssignedRoute, setNewAssignedRoute] = useState('NONE')
 
+  // Edit / Delete bus state
+  const [editBusTarget, setEditBusTarget] = useState<ReturnType<typeof useSchoolOps>['vehicles'][number] | null>(null)
+  const [deleteBusTarget, setDeleteBusTarget] = useState<ReturnType<typeof useSchoolOps>['vehicles'][number] | null>(null)
+  const [editPlate, setEditPlate] = useState('')
+  const [editFleetNo, setEditFleetNo] = useState('')
+  const [editMake, setEditMake] = useState('')
+  const [editModel, setEditModel] = useState('')
+  const [editYear, setEditYear] = useState('2024')
+  const [editColour, setEditColour] = useState('')
+  const [editCapacity, setEditCapacity] = useState('28')
+  const [editType, setEditType] = useState<VehicleType>('School bus')
+  const [editOwnership, setEditOwnership] = useState<OwnershipType>('School-owned')
+  const [editOwnerDetails, setEditOwnerDetails] = useState('')
+  const [editBudget, setEditBudget] = useState('2200000')
+  const [editBranch, setEditBranch] = useState('Main Campus')
+  const [editOdometer, setEditOdometer] = useState('0')
+  const [editSpeedLimit, setEditSpeedLimit] = useState('50')
+  const [editAssignedRoute, setEditAssignedRoute] = useState('NONE')
+
+  const openEditBus = (bus: ReturnType<typeof useSchoolOps>['vehicles'][number]) => {
+    setEditBusTarget(bus)
+    setEditPlate(bus.registrationNumber)
+    setEditFleetNo(bus.fleetNumber)
+    setEditMake(bus.make)
+    setEditModel(bus.model)
+    setEditYear(String(bus.year))
+    setEditColour(bus.colour)
+    setEditCapacity(String(bus.seatingCapacity))
+    setEditType(bus.vehicleType)
+    setEditOwnership(bus.ownershipType)
+    setEditOwnerDetails(bus.ownerDetails)
+    setEditBudget(String(bus.monthlyBudgetTzs))
+    setEditBranch(bus.branch)
+    setEditOdometer(String(bus.odometerKm))
+    setEditSpeedLimit(String(bus.speedLimitKmh))
+    setEditAssignedRoute(bus.assignedRouteCode ?? 'NONE')
+  }
+
+  const handleSaveEditBus = () => {
+    if (!editBusTarget || !editPlate.trim() || !editFleetNo.trim()) {
+      toast.error('Registration plate and fleet number are required.')
+      return
+    }
+    updateVehicle(editBusTarget.id, {
+      registrationNumber: editPlate.trim().toUpperCase(),
+      fleetNumber: editFleetNo.trim().toUpperCase(),
+      make: editMake.trim() || editBusTarget.make,
+      model: editModel.trim() || editBusTarget.model,
+      year: Number(editYear) || editBusTarget.year,
+      colour: editColour.trim() || editBusTarget.colour,
+      seatingCapacity: Number(editCapacity) || editBusTarget.seatingCapacity,
+      vehicleType: editType,
+      ownershipType: editOwnership,
+      ownerDetails: editOwnerDetails.trim() || editBusTarget.ownerDetails,
+      monthlyBudgetTzs: Number(editBudget) || editBusTarget.monthlyBudgetTzs,
+      branch: editBranch || editBusTarget.branch,
+      odometerKm: Number(editOdometer) || 0,
+      speedLimitKmh: Number(editSpeedLimit) || editBusTarget.speedLimitKmh,
+      assignedRouteCode: editAssignedRoute === 'NONE' ? null : editAssignedRoute,
+    })
+    toast.success(`Updated bus ${editPlate.trim().toUpperCase()}.`)
+    setEditBusTarget(null)
+  }
+
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
       if (activeBranch !== 'All campuses' && v.branch !== activeBranch) return false
@@ -140,6 +220,7 @@ export function FleetModule({
   if (selectedVehicle) {
     return (
       <BusProfileView
+        key={selectedVehicle.id}
         vehicle={selectedVehicle}
         onBack={() => onSelectVehicle(null)}
         onOpenDriver={onOpenDriver}
@@ -195,14 +276,18 @@ export function FleetModule({
           </p>
         </div>
         <div className="welcome-actions">
-          <Button variant="outline" onClick={() => setChecklistOpen(true)}>
-            <SlidersHorizontal data-icon="inline-start" />
-            Legal checklist rules
-          </Button>
-          <Button className="primary-action" onClick={() => setRegisterOpen(true)}>
-            <Plus data-icon="inline-start" />
-            Register bus
-          </Button>
+          {canEditFleet && (
+            <Button variant="outline" onClick={() => setChecklistOpen(true)}>
+              <SlidersHorizontal data-icon="inline-start" />
+              Legal checklist rules
+            </Button>
+          )}
+          {canCreateFleet && (
+            <Button className="primary-action" onClick={() => setRegisterOpen(true)}>
+              <Plus data-icon="inline-start" />
+              Register bus
+            </Button>
+          )}
         </div>
       </div>
 
@@ -336,13 +421,25 @@ export function FleetModule({
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                     <span className="text-[9px] text-[#89958f]">
                       {bus.branch} · Speed limit {bus.speedLimitKmh} km/h
                     </span>
-                    <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectVehicle(bus.id)}>
-                      Open Bus Profile
-                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      {canEditFleet && (
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px]" onClick={() => openEditBus(bus)}>
+                          <Edit3 className="mr-1 h-3 w-3" /> Edit
+                        </Button>
+                      )}
+                      {canDeleteFleet && (
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteBusTarget(bus)}>
+                          <Trash2 className="mr-1 h-3 w-3" /> Delete
+                        </Button>
+                      )}
+                      <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectVehicle(bus.id)}>
+                        Open Bus Profile
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )
@@ -531,6 +628,145 @@ export function FleetModule({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Bus Dialog */}
+      <Dialog open={Boolean(editBusTarget)} onOpenChange={(o) => !o && setEditBusTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit bus profile · {editBusTarget?.registrationNumber}</DialogTitle>
+            <DialogDescription>Update vehicle identity, capacity, speed policy, route assignment and budget.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Registration number <span>*</span></label>
+              <Input value={editPlate} onChange={(e) => setEditPlate(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Fleet ID <span>*</span></label>
+              <Input value={editFleetNo} onChange={(e) => setEditFleetNo(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Vehicle type</label>
+              <Select value={editType} onValueChange={(v) => setEditType((v ?? 'School bus') as VehicleType)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="School bus">School bus</SelectItem>
+                  <SelectItem value="Minibus">Minibus</SelectItem>
+                  <SelectItem value="Van">Van</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Operating arrangement</label>
+              <Select value={editOwnership} onValueChange={(v) => setEditOwnership((v ?? 'School-owned') as OwnershipType)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="School-owned">School-owned</SelectItem>
+                  <SelectItem value="Leased">Leased</SelectItem>
+                  <SelectItem value="Hired">Hired</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Make</label>
+              <Input value={editMake} onChange={(e) => setEditMake(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Model</label>
+              <Input value={editModel} onChange={(e) => setEditModel(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Year</label>
+              <Input type="number" value={editYear} onChange={(e) => setEditYear(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Seating capacity</label>
+              <Input type="number" value={editCapacity} onChange={(e) => setEditCapacity(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Colour</label>
+              <Input value={editColour} onChange={(e) => setEditColour(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Monthly budget (TZS)</label>
+              <Input type="number" value={editBudget} onChange={(e) => setEditBudget(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={editBranch} onValueChange={(v) => setEditBranch(v ?? 'Main Campus')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field">
+              <label>Odometer (km)</label>
+              <Input type="number" min={0} value={editOdometer} onChange={(e) => setEditOdometer(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Speed threshold (km/h)</label>
+              <Input type="number" min={20} max={100} value={editSpeedLimit} onChange={(e) => setEditSpeedLimit(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Assigned route</label>
+              <Select value={editAssignedRoute} onValueChange={(v) => setEditAssignedRoute(v ?? 'NONE')}>
+                <SelectTrigger>
+                  <SelectValue>
+                    {(val: string | null) => {
+                      if (!val || val === 'NONE') return 'Unassigned'
+                      const r = routes.find((x) => x.code === val)
+                      return r ? `${r.code} · ${r.name}` : val
+                    }}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="NONE">Unassigned</SelectItem>
+                  {routes.map((r) => (
+                    <SelectItem key={r.code} value={r.code}>{r.code} · {r.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Owner / leasing company details</label>
+              <Input value={editOwnerDetails} onChange={(e) => setEditOwnerDetails(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditBusTarget(null)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveEditBus}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Bus Confirmation Dialog */}
+      <Dialog open={Boolean(deleteBusTarget)} onOpenChange={(o) => !o && setDeleteBusTarget(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Remove bus {deleteBusTarget?.registrationNumber}?</DialogTitle>
+            <DialogDescription>
+              This removes {deleteBusTarget?.registrationNumber} ({deleteBusTarget?.fleetNumber}) from the active fleet and clears driver or student references.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteBusTarget(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteBusTarget) return
+                const label = deleteBusTarget.registrationNumber
+                deleteVehicle(deleteBusTarget.id)
+                setDeleteBusTarget(null)
+                toast.success(`Removed vehicle ${label}.`)
+              }}
+            >
+              Delete vehicle
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -566,19 +802,35 @@ function BusProfileView({
     getBusFinancials,
     getBusRequirements,
     getDriverEligibility,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
+    hasPermission,
+    updateVehicle,
+    deleteVehicle,
     updateVehicleStatus,
     updateVehicleSpeedLimit,
     assignDriverToVehicle,
     upsertLegalDocument,
     verifyLegalDocument,
     addExpense,
+    deleteExpense,
     addSupplier,
     updateExpenseApproval,
     uploadAttachment,
+    logAttachmentDownload,
     acknowledgeSpeedEvent,
     resolveDeviation,
     addTrip,
   } = useSchoolOps()
+
+  const canEditFleet = canEditModule('Fleet & buses')
+  const canDeleteFleet = canDeleteModule('Fleet & buses')
+  const canVerifyDocs = hasPermission('docs.verify')
+  const canApproveFinance = hasPermission('finance.approve')
+  const canCreateExpense = canCreateModule('Fuel & costs')
+  const canDeleteExpense = canDeleteModule('Fuel & costs')
+  const canCreateTrip = canCreateModule('Trips & routes')
 
   const compliance = getBusCompliance(vehicle.id)
   const financials = getBusFinancials(vehicle.id)
@@ -606,7 +858,9 @@ function BusProfileView({
   const [docIssue, setDocIssue] = useState('2026-12-12')
   const [docExpiry, setDocExpiry] = useState('2027-12-11')
   const [docFileName, setDocFileName] = useState('')
+  const [docFileMeta, setDocFileMeta] = useState<UploadedFilePayload | null>(null)
   const [docNotes, setDocNotes] = useState('')
+  const [previewDoc, setPreviewDoc] = useState<DocumentAttachment | null>(null)
 
   const [expModalOpen, setExpModalOpen] = useState(false)
   const [expCat, setExpCat] = useState<ExpenseCategory>('Fuel')
@@ -616,6 +870,7 @@ function BusProfileView({
   const [expRef, setExpRef] = useState('')
   const [expDesc, setExpDesc] = useState('')
   const [expReceipt, setExpReceipt] = useState('')
+  const [expFileMeta, setExpFileMeta] = useState<UploadedFilePayload | null>(null)
 
   const [assignModalOpen, setAssignModalOpen] = useState(false)
   const [pickDriverId, setPickDriverId] = useState(vehicle.assignedDriverId ?? drivers[0]?.id ?? '')
@@ -628,6 +883,58 @@ function BusProfileView({
   const [tripTime, setTripTime] = useState('06:30')
   const [tripAttendant, setTripAttendant] = useState('Rehema Peter')
 
+  const [editProfileOpen, setEditProfileOpen] = useState(false)
+  const [deleteProfileOpen, setDeleteProfileOpen] = useState(false)
+  const [deleteExpId, setDeleteExpId] = useState<string | null>(null)
+  const [epPlate, setEpPlate] = useState(vehicle.registrationNumber)
+  const [epFleetNo, setEpFleetNo] = useState(vehicle.fleetNumber)
+  const [epMake, setEpMake] = useState(vehicle.make)
+  const [epModel, setEpModel] = useState(vehicle.model)
+  const [epYear, setEpYear] = useState(String(vehicle.year))
+  const [epColour, setEpColour] = useState(vehicle.colour)
+  const [epCapacity, setEpCapacity] = useState(String(vehicle.seatingCapacity))
+  const [epBudget, setEpBudget] = useState(String(vehicle.monthlyBudgetTzs))
+  const [epOdometer, setEpOdometer] = useState(String(vehicle.odometerKm))
+  const [epOwnerDetails, setEpOwnerDetails] = useState(vehicle.ownerDetails)
+  const [epBranch, setEpBranch] = useState(vehicle.branch)
+
+  const openProfileEdit = () => {
+    setEpPlate(vehicle.registrationNumber)
+    setEpFleetNo(vehicle.fleetNumber)
+    setEpMake(vehicle.make)
+    setEpModel(vehicle.model)
+    setEpYear(String(vehicle.year))
+    setEpColour(vehicle.colour)
+    setEpCapacity(String(vehicle.seatingCapacity))
+    setEpBudget(String(vehicle.monthlyBudgetTzs))
+    setEpOdometer(String(vehicle.odometerKm))
+    setEpOwnerDetails(vehicle.ownerDetails)
+    setEpBranch(vehicle.branch)
+    setEditProfileOpen(true)
+  }
+
+  const handleSaveProfileEdit = () => {
+    if (!epPlate.trim() || !epFleetNo.trim()) {
+      toast.error('Registration plate and fleet number are required.')
+      return
+    }
+    updateVehicle(vehicle.id, {
+      registrationNumber: epPlate.trim().toUpperCase(),
+      fleetNumber: epFleetNo.trim().toUpperCase(),
+      make: epMake.trim() || vehicle.make,
+      model: epModel.trim() || vehicle.model,
+      year: Number(epYear) || vehicle.year,
+      colour: epColour.trim() || vehicle.colour,
+      seatingCapacity: Number(epCapacity) || vehicle.seatingCapacity,
+      monthlyBudgetTzs: Number(epBudget) || vehicle.monthlyBudgetTzs,
+      odometerKm: Number(epOdometer) || 0,
+      ownerDetails: epOwnerDetails.trim() || vehicle.ownerDetails,
+      branch: epBranch || vehicle.branch,
+    })
+    setEditProfileOpen(false)
+    toast.success('Bus details updated.')
+  }
+
   const openDocModalForReq = (reqId: string) => {
     const existing = busDocs.find((d) => d.requirementId === reqId)
     setDocReqId(reqId)
@@ -638,6 +945,7 @@ function BusProfileView({
     setDocExpiry(existing?.expiryDate ?? '2027-12-11')
     setDocNotes(existing?.notes ?? '')
     setDocFileName('')
+    setDocFileMeta(null)
     setDocModalOpen(true)
   }
 
@@ -648,18 +956,21 @@ function BusProfileView({
       return
     }
     let attachmentId: string | undefined
-    if (docFileName.trim()) {
-      const lower = docFileName.toLowerCase()
-      const fmt = lower.endsWith('.jpg') ? 'JPG' : lower.endsWith('.jpeg') ? 'JPEG' : lower.endsWith('.png') ? 'PNG' : 'PDF'
+    const effectiveFileName = docFileName.trim() || docFileMeta?.fileName || ''
+    if (effectiveFileName) {
+      const lower = effectiveFileName.toLowerCase()
+      const fmt = docFileMeta?.fileFormat ?? (lower.endsWith('.jpg') ? 'JPG' : lower.endsWith('.jpeg') ? 'JPEG' : lower.endsWith('.png') ? 'PNG' : 'PDF')
       const att = uploadAttachment({
         entityType: 'VEHICLE',
         entityId: vehicle.id,
         entityLabel: `Bus ${vehicle.registrationNumber}`,
-        title: docFileName.trim(),
+        title: effectiveFileName,
         category: req.category,
-        fileName: docFileName.trim(),
+        fileName: effectiveFileName,
         fileFormat: fmt,
-        fileSizeKb: 540,
+        fileSizeKb: docFileMeta?.fileSizeKb ?? 540,
+        mimeType: docFileMeta?.mimeType,
+        dataUrl: docFileMeta?.dataUrl,
         referenceNumber: docRef.trim(),
         issueDate: docIssue,
         expiryDate: docExpiry,
@@ -690,6 +1001,7 @@ function BusProfileView({
     setDocCoverage('')
     setDocNotes('')
     setDocFileName('')
+    setDocFileMeta(null)
     toast.success('Document saved as Pending Verification. Authorised staff must verify before clearance.')
   }
 
@@ -726,16 +1038,21 @@ function BusProfileView({
     }
 
     let attachmentId: string | undefined
-    if (expReceipt.trim()) {
+    const effectiveReceipt = expReceipt.trim() || expFileMeta?.fileName || ''
+    if (effectiveReceipt) {
+      const lower = effectiveReceipt.toLowerCase()
+      const fmt = expFileMeta?.fileFormat ?? (lower.endsWith('.pdf') ? 'PDF' : lower.endsWith('.png') ? 'PNG' : lower.endsWith('.jpeg') ? 'JPEG' : 'JPG')
       const att = uploadAttachment({
         entityType: 'EXPENSE',
         entityId: vehicle.id,
         entityLabel: `Expense ${expRef.trim()} · ${vehicle.registrationNumber}`,
-        title: expReceipt.trim(),
+        title: effectiveReceipt,
         category: expCat,
-        fileName: expReceipt.trim(),
-        fileFormat: 'JPG',
-        fileSizeKb: 410,
+        fileName: effectiveReceipt,
+        fileFormat: fmt,
+        fileSizeKb: expFileMeta?.fileSizeKb ?? 410,
+        mimeType: expFileMeta?.mimeType,
+        dataUrl: expFileMeta?.dataUrl,
         referenceNumber: expRef.trim(),
         issueDate: '2026-12-12',
         uploadedBy: 'Anna Mwakalinga',
@@ -764,6 +1081,7 @@ function BusProfileView({
     setExpRef('')
     setExpDesc('')
     setExpReceipt('')
+    setExpFileMeta(null)
     toast.success('Expense submitted for approval.')
   }
 
@@ -806,8 +1124,9 @@ function BusProfileView({
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
           Back to Fleet Directory
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Select
+            disabled={!canEditFleet}
             value={vehicle.status}
             onValueChange={(val) => {
               if (!val) return
@@ -824,6 +1143,16 @@ function BusProfileView({
               ))}
             </SelectContent>
           </Select>
+          {canEditFleet && (
+            <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openProfileEdit}>
+              <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit details
+            </Button>
+          )}
+          {canDeleteFleet && (
+            <Button variant="outline" size="sm" className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
+              <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete bus
+            </Button>
+          )}
         </div>
       </div>
 
@@ -866,12 +1195,16 @@ function BusProfileView({
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setAssignModalOpen(true)}>
-                <Users className="mr-1.5 h-3.5 w-3.5" /> Assign driver / route
-              </Button>
-              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setTripModalOpen(true)}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" /> Schedule trip
-              </Button>
+              {canEditFleet && (
+                <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setAssignModalOpen(true)}>
+                  <Users className="mr-1.5 h-3.5 w-3.5" /> Assign driver / route
+                </Button>
+              )}
+              {canCreateTrip && (
+                <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setTripModalOpen(true)}>
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Schedule trip
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1005,9 +1338,11 @@ function BusProfileView({
                 <CardTitle>Configurable legal-document checklist ({vehicle.vehicleType} · {vehicle.ownershipType})</CardTitle>
                 <p>Uploading a file records evidence only — authorised staff must verify official documents before clearance.</p>
               </div>
-              <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => openDocModalForReq(requirements[0]?.id ?? 'req-bima')}>
-                <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add / update document
-              </Button>
+              {canEditFleet && (
+                <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => openDocModalForReq(requirements[0]?.id ?? 'req-bima')}>
+                  <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add / update document
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="space-y-2.5">
               {requirements.map((req) => {
@@ -1031,9 +1366,13 @@ function BusProfileView({
                             </span>
                           )}
                           {att && (
-                            <span className="mt-1 block text-[9px] text-[#176f5f]">
-                              Attachment: {att.fileName} (v{att.version})
-                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(att)}
+                              className="mt-1 inline-flex items-center gap-1 text-[9px] font-medium text-[#176f5f] hover:underline"
+                            >
+                              <Eye className="h-3 w-3" /> Attachment: {att.fileName} (v{att.version})
+                            </button>
                           )}
                         </div>
                       ) : (
@@ -1050,7 +1389,17 @@ function BusProfileView({
                             <i />
                             {doc.verificationStatus}
                           </span>
-                          {doc.verificationStatus !== 'Verified' && (
+                          {att && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[9px]"
+                              onClick={() => setPreviewDoc(att)}
+                            >
+                              <Eye className="mr-1 h-3 w-3" /> Preview
+                            </Button>
+                          )}
+                          {canVerifyDocs && doc.verificationStatus !== 'Verified' && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -1063,7 +1412,7 @@ function BusProfileView({
                               <CheckCircle2 className="mr-1 h-3 w-3" /> Verify
                             </Button>
                           )}
-                          {doc.verificationStatus === 'Pending Verification' && (
+                          {canVerifyDocs && doc.verificationStatus === 'Pending Verification' && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -1077,7 +1426,7 @@ function BusProfileView({
                             </Button>
                           )}
                         </>
-                      ) : (
+                      ) : canEditFleet ? (
                         <Button
                           size="sm"
                           variant="outline"
@@ -1086,7 +1435,7 @@ function BusProfileView({
                         >
                           Record document
                         </Button>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 )
@@ -1101,7 +1450,9 @@ function BusProfileView({
             <Card className="records-card">
               <CardHeader className="records-header">
                 <div><CardTitle>Current assigned driver</CardTitle></div>
-                <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setAssignModalOpen(true)}>Change assignment</Button>
+                {canEditFleet && (
+                  <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setAssignModalOpen(true)}>Change assignment</Button>
+                )}
               </CardHeader>
               <CardContent>
                 {assignedDriver ? (
@@ -1181,26 +1532,29 @@ function BusProfileView({
                     type="number"
                     min={20}
                     max={100}
+                    disabled={!canEditFleet}
                     value={speedInput}
                     onChange={(e) => setSpeedInput(e.target.value)}
                     className="h-8 w-24 text-[11px]"
                   />
                   <span className="text-[10px] text-[#76857f]">km/h</span>
-                  <Button
-                    size="sm"
-                    className="primary-action ml-auto h-8 text-[10px]"
-                    onClick={() => {
-                      const val = Number(speedInput)
-                      if (val < 20 || val > 100) {
-                        toast.error('Speed limit must be between 20 and 100 km/h.')
-                        return
-                      }
-                      updateVehicleSpeedLimit(vehicle.id, val)
-                      toast.success(`Speed limit updated to ${val} km/h.`)
-                    }}
-                  >
-                    Save limit
-                  </Button>
+                  {canEditFleet && (
+                    <Button
+                      size="sm"
+                      className="primary-action ml-auto h-8 text-[10px]"
+                      onClick={() => {
+                        const val = Number(speedInput)
+                        if (val < 20 || val > 100) {
+                          toast.error('Speed limit must be between 20 and 100 km/h.')
+                          return
+                        }
+                        updateVehicleSpeedLimit(vehicle.id, val)
+                        toast.success(`Speed limit updated to ${val} km/h.`)
+                      }}
+                    >
+                      Save limit
+                    </Button>
+                  )}
                 </div>
                 <div className="rounded-lg bg-[#f7faf8] p-2.5 text-[10px]">
                   <div>Tracker IMEI: <strong className="font-mono">{gps?.imei ?? 'None'}</strong></div>
@@ -1226,11 +1580,11 @@ function BusProfileView({
                         <span className="text-[8px] text-[#8a9690]">{ev.timestamp}</span>
                         {ev.acknowledged ? (
                           <Badge variant="secondary" className="text-[8px]">Acknowledged</Badge>
-                        ) : (
+                        ) : canEditFleet ? (
                           <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { acknowledgeSpeedEvent(ev.id); toast.success('Speed event acknowledged.') }}>
                             Acknowledge
                           </Button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   ))
@@ -1256,11 +1610,11 @@ function BusProfileView({
                         <span className="text-[8px] text-[#8a9690]">{dev.timestamp}</span>
                         {dev.resolved ? (
                           <Badge variant="secondary" className="text-[8px]">Resolved</Badge>
-                        ) : (
+                        ) : canEditFleet ? (
                           <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { resolveDeviation(dev.id); toast.success('Deviation resolved.') }}>
                             Mark resolved
                           </Button>
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   ))
@@ -1300,7 +1654,9 @@ function BusProfileView({
             <Card className="records-card">
               <CardHeader className="records-header">
                 <div><CardTitle>Trips on this bus ({busTrips.length})</CardTitle></div>
-                <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setTripModalOpen(true)}>Schedule trip</Button>
+                {canCreateTrip && (
+                  <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setTripModalOpen(true)}>Schedule trip</Button>
+                )}
               </CardHeader>
               <CardContent className="space-y-2">
                 {busTrips.map((tr) => (
@@ -1383,12 +1739,16 @@ function BusProfileView({
                 <CardTitle>Bus expense ledger ({busExpenses.length})</CardTitle>
                 <p>Fuel, maintenance, spare parts, insurance, licensing, inspection and trip expenses with receipts.</p>
               </div>
-              <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => setExpModalOpen(true)}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" /> Record expense
-              </Button>
+              {canCreateExpense && (
+                <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => setExpModalOpen(true)}>
+                  <Plus className="mr-1.5 h-3.5 w-3.5" /> Record expense
+                </Button>
+              )}
             </CardHeader>
             <CardContent className="space-y-2">
-              {busExpenses.map((exp) => (
+              {busExpenses.map((exp) => {
+                const expAtt = exp.attachmentId ? attachments.find((a) => a.id === exp.attachmentId) : undefined
+                return (
                 <div key={exp.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] px-3.5 py-2.5 text-[10px]">
                   <div>
                     <div className="flex items-center gap-2">
@@ -1406,14 +1766,25 @@ function BusProfileView({
                     <span className={cn('status-pill', exp.approvalStatus === 'Approved' ? 'status-positive' : exp.approvalStatus === 'Rejected' ? 'status-negative' : 'status-warning')}>
                       <i />{exp.approvalStatus}
                     </span>
-                    {exp.approvalStatus === 'Pending' && (
+                    {expAtt && (
+                      <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => setPreviewDoc(expAtt)}>
+                        <Eye className="mr-1 h-3 w-3" /> Receipt
+                      </Button>
+                    )}
+                    {canApproveFinance && exp.approvalStatus === 'Pending' && (
                       <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { updateExpenseApproval(exp.id, 'Approved'); toast.success('Expense approved.') }}>
                         Approve
                       </Button>
                     )}
+                    {canDeleteExpense && (
+                      <Button size="sm" variant="outline" className="h-6 px-2 text-[8px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteExpId(exp.id)}>
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    )}
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </CardContent>
           </Card>
         </TabsContent>
@@ -1516,11 +1887,26 @@ function BusProfileView({
               <Input
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
-                onChange={(e) => {
+                onChange={async (e) => {
                   const f = e.target.files?.[0]
-                  if (f) setDocFileName(f.name)
+                  if (!f) {
+                    setDocFileMeta(null)
+                    return
+                  }
+                  try {
+                    const meta = await readUploadedFile(f)
+                    setDocFileMeta(meta)
+                    setDocFileName(meta.fileName)
+                  } catch {
+                    setDocFileName(f.name)
+                  }
                 }}
               />
+              {docFileMeta && (
+                <span className="mt-1 block text-[9px] text-[#176f5f]">
+                  Ready for preview: {docFileMeta.fileName} ({docFileMeta.fileSizeKb} KB)
+                </span>
+              )}
             </div>
             <div className="record-form-field">
               <label>File name / label</label>
@@ -1587,11 +1973,26 @@ function BusProfileView({
                 <Input
                   type="file"
                   accept=".pdf,.jpg,.jpeg,.png"
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     const f = e.target.files?.[0]
-                    if (f) setExpReceipt(f.name)
+                    if (!f) {
+                      setExpFileMeta(null)
+                      return
+                    }
+                    try {
+                      const meta = await readUploadedFile(f)
+                      setExpFileMeta(meta)
+                      setExpReceipt(meta.fileName)
+                    } catch {
+                      setExpReceipt(f.name)
+                    }
                   }}
                 />
+                {expFileMeta && (
+                  <span className="mt-1 block text-[9px] text-[#176f5f]">
+                    Ready for preview: {expFileMeta.fileName} ({expFileMeta.fileSizeKb} KB)
+                  </span>
+                )}
               </div>
               <div className="record-form-field">
                 <label>Receipt filename label</label>
@@ -1696,6 +2097,133 @@ function BusProfileView({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Edit Profile Details Dialog */}
+      <Dialog open={editProfileOpen} onOpenChange={setEditProfileOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Edit bus profile · {vehicle.registrationNumber}</DialogTitle>
+            <DialogDescription>Update vehicle identity, seating, budget and odometer details.</DialogDescription>
+          </DialogHeader>
+          <div className="dialog-fields">
+            <div className="record-form-field">
+              <label>Registration number <span>*</span></label>
+              <Input value={epPlate} onChange={(e) => setEpPlate(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Fleet ID <span>*</span></label>
+              <Input value={epFleetNo} onChange={(e) => setEpFleetNo(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Make</label>
+              <Input value={epMake} onChange={(e) => setEpMake(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Model</label>
+              <Input value={epModel} onChange={(e) => setEpModel(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Year</label>
+              <Input type="number" value={epYear} onChange={(e) => setEpYear(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Seating capacity</label>
+              <Input type="number" value={epCapacity} onChange={(e) => setEpCapacity(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Colour</label>
+              <Input value={epColour} onChange={(e) => setEpColour(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Monthly budget (TZS)</label>
+              <Input type="number" value={epBudget} onChange={(e) => setEpBudget(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Odometer (km)</label>
+              <Input type="number" value={epOdometer} onChange={(e) => setEpOdometer(e.target.value)} />
+            </div>
+            <div className="record-form-field">
+              <label>Campus / branch</label>
+              <Select value={epBranch} onValueChange={(v) => setEpBranch(v ?? 'Main Campus')}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Main Campus">Main Campus</SelectItem>
+                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <label>Owner / leasing company</label>
+              <Input value={epOwnerDetails} onChange={(e) => setEpOwnerDetails(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditProfileOpen(false)}>Cancel</Button>
+            <Button className="primary-action" onClick={handleSaveProfileEdit}>Save changes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Bus Profile Confirmation */}
+      <Dialog open={deleteProfileOpen} onOpenChange={setDeleteProfileOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete vehicle {vehicle.registrationNumber}?</DialogTitle>
+            <DialogDescription>
+              This permanently removes {vehicle.registrationNumber} ({vehicle.fleetNumber}) from the fleet and clears linked driver/student assignments.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteProfileOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                const label = vehicle.registrationNumber
+                deleteVehicle(vehicle.id)
+                setDeleteProfileOpen(false)
+                toast.success(`Removed vehicle ${label}.`)
+                onBack()
+              }}
+            >
+              Delete bus
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Expense Confirmation */}
+      <Dialog open={Boolean(deleteExpId)} onOpenChange={(o) => !o && setDeleteExpId(null)}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete expense record?</DialogTitle>
+            <DialogDescription>This removes the selected expense entry from the vehicle ledger.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteExpId(null)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteExpId) return
+                deleteExpense(deleteExpId)
+                setDeleteExpId(null)
+                toast.success('Expense deleted.')
+              }}
+            >
+              Delete expense
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <DocumentPreviewDialog
+        doc={previewDoc}
+        onClose={() => setPreviewDoc(null)}
+        onDownload={(doc) => {
+          logAttachmentDownload(doc.id)
+          triggerAttachmentDownload(doc)
+          toast.success(`Download logged for ${doc.fileName}`)
+        }}
+      />
     </div>
   )
 }

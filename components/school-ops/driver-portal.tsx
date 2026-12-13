@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle, Bell, Bus, CheckCircle2, ClipboardCheck, Navigation,
   Play, Radio, ShieldAlert, Smartphone, Square, Wrench,
@@ -59,6 +59,11 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
   const [incSummary, setIncSummary] = useState('')
   const [incSeverity, setIncSeverity] = useState<'Low' | 'Medium' | 'High'>('Medium')
   const [restrictBus, setRestrictBus] = useState(false)
+
+  useEffect(() => {
+    setPingStop(route?.stops[1]?.name ?? route?.stops[0]?.name ?? 'School Yard')
+    setInspOdometer(String(bus?.odometerKm ?? 48220))
+  }, [driver?.id, bus?.id])
 
   const handleStartOrCompleteTrip = (tripId: string, nextStatus: 'In Progress' | 'Completed') => {
     if (nextStatus === 'In Progress') {

@@ -3,24 +3,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AdvancedMarker,
-  InfoWindow,
   Map as GoogleMap,
   Pin,
-  useAdvancedMarkerRef,
   useMap,
   useMapsLibrary,
 } from '@vis.gl/react-google-maps'
 import {
   AlertTriangle,
   Bus,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Crosshair,
   Eye,
   Gauge,
   History,
-  ListFilter,
-  MapPin,
   Maximize2,
+  MapPin,
   Navigation,
   Pause,
   Play,
@@ -32,7 +31,6 @@ import {
   Search,
   ShieldAlert,
   SlidersHorizontal,
-  Smartphone,
   Wifi,
   WifiOff,
   X,
@@ -67,7 +65,7 @@ interface LiveRouteInfo {
 function LiveMapController({
   routes,
   showRoutes,
-  focusedRouteCode,
+  focusedRouteCodes,
   playbackPoints,
   fitPoints,
   fitTrigger,
@@ -79,7 +77,7 @@ function LiveMapController({
 }: {
   routes: TransportRoute[]
   showRoutes: boolean
-  focusedRouteCode?: string
+  focusedRouteCodes: string[]
   playbackPoints: LocationPoint[]
   fitPoints: google.maps.LatLngLiteral[]
   fitTrigger: number
@@ -95,6 +93,13 @@ function LiveMapController({
   const etaLinesRef = useRef<google.maps.Polyline[]>([])
   const lastFetchedKeyRef = useRef<string | null>(null)
   const inFlightRef = useRef<{ key: string; promise: ComputeRoutesPromise } | null>(null)
+  const fitPointsRef = useRef<google.maps.LatLngLiteral[]>(fitPoints)
+  const onEtaResultRef = useRef(onEtaResult)
+  const onEtaClearRef = useRef(onEtaClear)
+
+  fitPointsRef.current = fitPoints
+  onEtaResultRef.current = onEtaResult
+  onEtaClearRef.current = onEtaClear
 
   useEffect(() => {
     staticLinesRef.current.forEach((p) => p.setMap(null))
@@ -111,13 +116,13 @@ function LiveMapController({
           .map((s) => ({ lat: s.lat as number, lng: s.lng as number }))
         if (path.length < 2) return
 
-        const isFocused = focusedRouteCode === route.code
+        const isFocused = focusedRouteCodes.includes(route.code)
         const line = new google.maps.Polyline({
           path,
           geodesic: true,
           strokeColor: isFocused ? '#176f5f' : '#6ea898',
-          strokeOpacity: isFocused ? 0.94 : 0.55,
-          strokeWeight: isFocused ? 4.5 : 2.5,
+          strokeOpacity: isFocused ? 0.92 : 0.45,
+          strokeWeight: isFocused ? 4 : 2,
         })
         line.setMap(map)
         created.push(line)
@@ -142,20 +147,22 @@ function LiveMapController({
       created.forEach((p) => p.setMap(null))
       staticLinesRef.current = []
     }
-  }, [map, routes, showRoutes, focusedRouteCode, playbackPoints])
+  }, [map, routes, showRoutes, focusedRouteCodes, playbackPoints])
 
+  // Fit bounds only on mount or explicit fitTrigger changes so 5s GPS ticks never hijack user pan/zoom
   useEffect(() => {
     if (!map || typeof google === 'undefined' || !google.maps?.LatLngBounds) return
-    if (fitPoints.length === 0) return
-    if (fitPoints.length === 1) {
-      map.panTo(fitPoints[0])
+    const pts = fitPointsRef.current
+    if (pts.length === 0) return
+    if (pts.length === 1) {
+      map.panTo(pts[0])
       map.setZoom(14)
       return
     }
     const bounds = new google.maps.LatLngBounds()
-    fitPoints.forEach((pt) => bounds.extend(pt))
-    map.fitBounds(bounds, { top: 72, right: 48, bottom: 48, left: 48 })
-  }, [map, fitTrigger, fitPoints])
+    pts.forEach((pt) => bounds.extend(pt))
+    map.fitBounds(bounds, { top: 76, right: 36, bottom: 36, left: 36 })
+  }, [map, fitTrigger])
 
   useEffect(() => {
     if (!map || !panTarget || panTrigger === 0) return
@@ -172,11 +179,11 @@ function LiveMapController({
   const seq = etaTarget?.seq ?? 0
 
   useEffect(() => {
-    if (!etaTarget || originLat === null || originLng === null || destLat === null || destLng === null || !vehicleId) {
+    if (!vehicleId || originLat === null || originLng === null || destLat === null || destLng === null) {
       etaLinesRef.current.forEach((p) => p.setMap(null))
       etaLinesRef.current = []
       lastFetchedKeyRef.current = null
-      onEtaClear()
+      onEtaClearRef.current()
       return
     }
     if (!routesLib || !map) return
@@ -233,12 +240,12 @@ function LiveMapController({
         etaLinesRef.current = lines
 
         if (route.viewport) {
-          map.fitBounds(route.viewport, { top: 80, right: 48, bottom: 180, left: 48 })
+          map.fitBounds(route.viewport, { top: 80, right: 48, bottom: 200, left: 48 })
         }
 
         const distKm = typeof route.distanceMeters === 'number' ? `${(route.distanceMeters / 1000).toFixed(1)} km` : 'Route ready'
         const durMin = typeof route.durationMillis === 'number' ? `${Math.max(1, Math.round(route.durationMillis / 60000))} min` : 'ETA ready'
-        onEtaResult({ vehicleId, distanceText: distKm, durationText: durMin })
+        onEtaResultRef.current({ vehicleId, distanceText: distKm, durationText: durMin })
       })
       .catch(() => {
         if (cancelled) return
@@ -250,7 +257,7 @@ function LiveMapController({
     return () => {
       cancelled = true
     }
-  }, [routesLib, map, etaTarget, originLat, originLng, destLat, destLng, vehicleId, seq, onEtaResult, onEtaClear])
+  }, [routesLib, map, originLat, originLng, destLat, destLng, vehicleId, seq])
 
   useEffect(() => {
     return () => {
@@ -265,85 +272,54 @@ function LiveMapController({
 function DispatchBusMarker({
   vehicle,
   gps,
-  driverName,
   position,
   isSelected,
   onSelect,
 }: {
   vehicle: Vehicle
   gps: GpsDevice
-  driverName: string
   position: google.maps.LatLngLiteral
   isSelected: boolean
   onSelect: (id: string) => void
 }) {
-  const [markerRef, marker] = useAdvancedMarkerRef()
-  const [infoOpen, setInfoOpen] = useState(false)
   const overspeed = (gps.currentSpeedKmh ?? 0) > gps.speedLimitKmh
-  const isDriverApp = gps.source === 'Driver mobile app'
 
   return (
-    <>
-      <AdvancedMarker
-        ref={markerRef}
-        position={position}
-        title={`${vehicle.registrationNumber} (${gps.currentSpeedKmh ?? 0} km/h)`}
-        zIndex={isSelected ? 60 : overspeed ? 50 : 30}
-        onClick={() => {
-          onSelect(vehicle.id)
-          setInfoOpen(true)
-        }}
-      >
-        <div className="flex flex-col items-center">
-          <div
-            className={cn(
-              'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold shadow-lg transition-transform hover:scale-105',
-              overspeed
-                ? 'border-[#8f3829] bg-[#bd5c4d] text-white'
-                : isSelected
-                  ? 'border-white bg-[#124c42] text-white ring-2 ring-[#75ad9a]'
-                  : 'border-white bg-[#176f5f] text-white',
-            )}
-          >
-            <Bus className="h-3.5 w-3.5 shrink-0" />
-            <span>{vehicle.registrationNumber}</span>
-            <span className="rounded bg-black/25 px-1.5 font-mono text-[9px]">
-              {gps.currentSpeedKmh ?? 0} km/h
-            </span>
-          </div>
-          <div
-            className={cn(
-              'h-2 w-2 rotate-45 border-r border-b',
-              overspeed
-                ? 'border-[#8f3829] bg-[#bd5c4d]'
-                : isSelected
-                  ? 'border-white bg-[#124c42]'
-                  : 'border-white bg-[#176f5f]',
-            )}
-          />
+    <AdvancedMarker
+      position={position}
+      title={`${vehicle.registrationNumber} (${gps.currentSpeedKmh ?? 0} km/h)`}
+      zIndex={isSelected ? 60 : overspeed ? 50 : 30}
+      onClick={() => onSelect(vehicle.id)}
+    >
+      <div className="flex cursor-pointer flex-col items-center">
+        <div
+          className={cn(
+            'flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold shadow-lg transition-transform hover:scale-105',
+            overspeed
+              ? 'border-[#8f3829] bg-[#bd5c4d] text-white'
+              : isSelected
+                ? 'border-white bg-[#124c42] text-white ring-2 ring-[#75ad9a]'
+                : 'border-white bg-[#176f5f] text-white',
+          )}
+        >
+          <Bus className="h-3.5 w-3.5 shrink-0" />
+          <span>{vehicle.registrationNumber}</span>
+          <span className="rounded bg-black/25 px-1.5 font-mono text-[9px]">
+            {gps.currentSpeedKmh ?? 0} km/h
+          </span>
         </div>
-      </AdvancedMarker>
-
-      {infoOpen && marker && (
-        <InfoWindow anchor={marker} maxWidth={250} onCloseClick={() => setInfoOpen(false)}>
-          <div className="space-y-1 p-0.5 text-[11px] text-[#19332e]">
-            <div className="flex items-center justify-between gap-2 font-bold">
-              <span>{vehicle.registrationNumber} · {vehicle.fleetNumber}</span>
-              <span className={overspeed ? 'text-[#bd5c4d]' : 'text-[#176f5f]'}>
-                {gps.currentSpeedKmh ?? 0} / {gps.speedLimitKmh} km/h
-              </span>
-            </div>
-            <div className="text-[10px] text-[#52645e]">Driver: {driverName}</div>
-            <div className="text-[10px] text-[#52645e]">
-              Route {vehicle.assignedRouteCode ?? 'Unassigned'} · {gps.currentStopName ?? 'En route'}
-            </div>
-            <div className="text-[9px] text-[#76857f]">
-              {isDriverApp ? 'Driver App GPS' : 'Dedicated Tracker'} · {gps.gpsTimestamp ?? gps.lastUpdateAt ?? 'Live'}
-            </div>
-          </div>
-        </InfoWindow>
-      )}
-    </>
+        <div
+          className={cn(
+            'h-2 w-2 rotate-45 border-r border-b',
+            overspeed
+              ? 'border-[#8f3829] bg-[#bd5c4d]'
+              : isSelected
+                ? 'border-white bg-[#124c42]'
+                : 'border-white bg-[#176f5f]',
+          )}
+        />
+      </div>
+    </AdvancedMarker>
   )
 }
 
@@ -367,25 +343,27 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
   } = useSchoolOps()
   const { hasApiKey, quotaExceeded } = useGoogleMapsConfig()
 
-  // Filters (Route & Vehicle on primary floating bar; advanced controls collapsible)
-  const [routeFilter, setRouteFilter] = useState<string>('ALL')
+  // Primary progressive selectors: empty route array = All routes (full map)
+  const [selectedRouteCodes, setSelectedRouteCodes] = useState<string[]>([])
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('NONE')
+
+  // Secondary filters (collapsed inside Map Options popover)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'All' | 'Connected' | 'On Trip' | 'Overspeed' | 'Offline'>('All')
   const [sourceFilter, setSourceFilter] = useState<'All' | 'Dedicated GPS tracker' | 'Driver mobile app'>('All')
 
-  // Progressive disclosure panels (hidden by default so full map loads cleanly)
-  const [showFiltersPanel, setShowFiltersPanel] = useState(false)
-  const [showFleetList, setShowFleetList] = useState(false)
+  // Progressive disclosure popovers (all closed on initial load)
+  const [routeMenuOpen, setRouteMenuOpen] = useState(false)
+  const [showOptionsPanel, setShowOptionsPanel] = useState(false)
 
-  // Map view settings
+  // Map settings
   const [mapTypeId, setMapTypeId] = useState<MapTypeChoice>('roadmap')
   const [showRoutes, setShowRoutes] = useState(true)
-  const [showStops, setShowStops] = useState(true)
+  const [manualShowStops, setManualShowStops] = useState<boolean | null>(null)
   const [followSelected, setFollowSelected] = useState(false)
   const [autoLive, setAutoLive] = useState(true)
 
-  // Contextual playback & on-demand Road ETA for selected vehicle
+  // Contextual playback & on-demand Road ETA
   const [mode, setMode] = useState<'live' | 'playback'>('live')
   const [selectedTripId, setSelectedTripId] = useState<string>('')
   const [playbackIndex, setPlaybackIndex] = useState(0)
@@ -401,6 +379,19 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     seq: number
   } | null>(null)
   const [etaResult, setEtaResult] = useState<LiveRouteInfo | null>(null)
+
+  const routeMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!routeMenuOpen) return
+    const handleOutside = (e: MouseEvent) => {
+      if (routeMenuRef.current && !routeMenuRef.current.contains(e.target as Node)) {
+        setRouteMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [routeMenuOpen])
 
   const parentAllowedVehicleIds = useMemo(() => {
     if (activeRole !== 'Parent') return null
@@ -438,11 +429,23 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     [gpsDevices, routes],
   )
 
+  const availableRoutes = useMemo(() => {
+    if (parentAllowedVehicleIds) {
+      const allowedCodes = new Set(
+        vehicles.filter((v) => parentAllowedVehicleIds.has(v.id)).map((v) => v.assignedRouteCode).filter(Boolean),
+      )
+      return routes.filter((r) => allowedCodes.has(r.code))
+    }
+    return routes.filter((r) => activeBranch === 'All campuses' || r.branch === activeBranch)
+  }, [routes, activeBranch, vehicles, parentAllowedVehicleIds])
+
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
       if (parentAllowedVehicleIds && !parentAllowedVehicleIds.has(v.id)) return false
       if (activeBranch !== 'All campuses' && v.branch !== activeBranch) return false
-      if (routeFilter !== 'ALL' && v.assignedRouteCode !== routeFilter) return false
+      if (selectedRouteCodes.length > 0 && (!v.assignedRouteCode || !selectedRouteCodes.includes(v.assignedRouteCode))) {
+        return false
+      }
 
       const gps = gpsDevices.find((g) => g.vehicleId === v.id)
       const isConnected = gps?.connectivity === 'Connected'
@@ -462,12 +465,12 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
       }
       return true
     })
-  }, [vehicles, parentAllowedVehicleIds, activeBranch, routeFilter, statusFilter, sourceFilter, searchQuery, gpsDevices, drivers])
+  }, [vehicles, parentAllowedVehicleIds, activeBranch, selectedRouteCodes, statusFilter, sourceFilter, searchQuery, gpsDevices, drivers])
 
   const selectedVehicle = useMemo(() => {
     if (selectedVehicleId === 'NONE') return null
-    return filteredVehicles.find((v) => v.id === selectedVehicleId) ?? vehicles.find((v) => v.id === selectedVehicleId) ?? null
-  }, [filteredVehicles, vehicles, selectedVehicleId])
+    return filteredVehicles.find((v) => v.id === selectedVehicleId) ?? null
+  }, [filteredVehicles, selectedVehicleId])
 
   const selectedGps = selectedVehicle
     ? gpsDevices.find((g) => g.vehicleId === selectedVehicle.id)
@@ -475,13 +478,44 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
   const selectedDriver = selectedVehicle
     ? drivers.find((d) => d.id === selectedVehicle.assignedDriverId)
     : undefined
-  const activeRouteObj = useMemo(() => {
-    if (routeFilter !== 'ALL') return routes.find((r) => r.code === routeFilter)
-    if (selectedVehicle?.assignedRouteCode) {
-      return routes.find((r) => r.code === selectedVehicle.assignedRouteCode)
+
+  const selectedRoutes = useMemo(() => {
+    if (selectedRouteCodes.length === 0) return []
+    return routes.filter((r) => selectedRouteCodes.includes(r.code))
+  }, [routes, selectedRouteCodes])
+
+  const focusedRouteCodes = useMemo(() => {
+    if (selectedRouteCodes.length > 0) return selectedRouteCodes
+    if (selectedVehicle?.assignedRouteCode) return [selectedVehicle.assignedRouteCode]
+    return []
+  }, [selectedRouteCodes, selectedVehicle])
+
+  // Show stops automatically when route(s) or a vehicle are selected, unless user explicitly toggled Stops off/on
+  const showStops = manualShowStops !== null ? manualShowStops : focusedRouteCodes.length > 0
+
+  const visibleRoutes = useMemo(() => {
+    if (selectedRouteCodes.length > 0) {
+      return routes.filter((r) => selectedRouteCodes.includes(r.code))
     }
-    return undefined
-  }, [routes, routeFilter, selectedVehicle])
+    return availableRoutes
+  }, [routes, selectedRouteCodes, availableRoutes])
+
+  const visibleStops = useMemo(() => {
+    if (!showStops) return []
+    const targetRoutes =
+      focusedRouteCodes.length > 0
+        ? routes.filter((r) => focusedRouteCodes.includes(r.code))
+        : visibleRoutes
+    const dedup = new globalThis.Map<string, { name: string; zone?: string; lat: number; lng: number }>()
+    targetRoutes.forEach((route) => {
+      route.stops.forEach((s) => {
+        if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return
+        if (s.name === 'Mwangaza Academy') return
+        dedup.set(s.name, { name: s.name, zone: s.zone, lat: s.lat, lng: s.lng })
+      })
+    })
+    return Array.from(dedup.values())
+  }, [showStops, focusedRouteCodes, routes, visibleRoutes])
 
   const vehicleTrips = useMemo(() => {
     if (!selectedVehicle) return []
@@ -508,40 +542,18 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
   useEffect(() => {
     if (!playing || playbackPoints.length === 0) return
     const timer = window.setInterval(() => {
-      setPlaybackIndex((idx) => {
-        if (idx >= playbackPoints.length - 1) {
-          setPlaying(false)
-          return idx
-        }
-        return idx + 1
-      })
+      setPlaybackIndex((idx) => Math.min(playbackPoints.length - 1, idx + 1))
     }, 1100)
     return () => window.clearInterval(timer)
   }, [playing, playbackPoints.length])
 
-  const activePlaybackPoint = playbackPoints[playbackIndex]
-
-  const visibleRoutes = useMemo(() => {
-    if (routeFilter !== 'ALL') return routes.filter((r) => r.code === routeFilter)
-    if (parentAllowedVehicleIds) {
-      const allowedCodes = new Set(filteredVehicles.map((v) => v.assignedRouteCode).filter(Boolean))
-      return routes.filter((r) => allowedCodes.has(r.code))
+  useEffect(() => {
+    if (playing && playbackPoints.length > 0 && playbackIndex >= playbackPoints.length - 1) {
+      setPlaying(false)
     }
-    return routes.filter((r) => activeBranch === 'All campuses' || r.branch === activeBranch)
-  }, [routes, routeFilter, activeBranch, filteredVehicles, parentAllowedVehicleIds])
+  }, [playing, playbackIndex, playbackPoints.length])
 
-  const visibleStops = useMemo(() => {
-    if (!showStops) return []
-    const dedup = new globalThis.Map<string, { name: string; zone?: string; lat: number; lng: number }>()
-    visibleRoutes.forEach((route) => {
-      route.stops.forEach((s) => {
-        if (typeof s.lat !== 'number' || typeof s.lng !== 'number') return
-        if (s.name === 'Mwangaza Academy') return
-        dedup.set(s.name, { name: s.name, zone: s.zone, lat: s.lat, lng: s.lng })
-      })
-    })
-    return Array.from(dedup.values())
-  }, [visibleRoutes, showStops])
+  const activePlaybackPoint = playbackPoints[playbackIndex]
 
   const fitPoints = useMemo<google.maps.LatLngLiteral[]>(() => {
     const pts: google.maps.LatLngLiteral[] = [SCHOOL_CAMPUS]
@@ -573,7 +585,9 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     return selectedBusPos
   }, [followSelected, panTrigger, mode, activePlaybackPoint, selectedBusPos])
 
-  const connectedCount = filteredVehicles.filter((v) => gpsDevices.find((g) => g.vehicleId === v.id)?.connectivity === 'Connected').length
+  const connectedCount = filteredVehicles.filter(
+    (v) => gpsDevices.find((g) => g.vehicleId === v.id)?.connectivity === 'Connected',
+  ).length
   const overspeedCount = filteredVehicles.filter((v) => {
     const g = gpsDevices.find((d) => d.vehicleId === v.id)
     return g?.connectivity === 'Connected' && (g.currentSpeedKmh ?? 0) > (g.speedLimitKmh ?? v.speedLimitKmh)
@@ -588,6 +602,7 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     setMode('live')
     setEtaTarget(null)
     setEtaResult(null)
+    setRouteMenuOpen(false)
     if (id !== 'NONE') {
       setPanTrigger((c) => c + 1)
     } else {
@@ -595,8 +610,26 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     }
   }
 
-  const handleSelectRoute = (code: string) => {
-    setRouteFilter(code)
+  const toggleRouteCode = (code: string) => {
+    setSelectedRouteCodes((prev) => {
+      const next = prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+      if (
+        selectedVehicleId !== 'NONE' &&
+        next.length > 0 &&
+        !vehicles.some((v) => v.id === selectedVehicleId && v.assignedRouteCode && next.includes(v.assignedRouteCode))
+      ) {
+        setSelectedVehicleId('NONE')
+      }
+      return next
+    })
+    setMode('live')
+    setEtaTarget(null)
+    setEtaResult(null)
+    setFitTrigger((c) => c + 1)
+  }
+
+  const clearRoutes = () => {
+    setSelectedRouteCodes([])
     setSelectedVehicleId('NONE')
     setMode('live')
     setEtaTarget(null)
@@ -622,15 +655,18 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
   const clearEta = useCallback(() => setEtaResult(null), [])
 
   const resetAll = () => {
-    setRouteFilter('ALL')
+    setSelectedRouteCodes([])
     setSelectedVehicleId('NONE')
     setSearchQuery('')
     setStatusFilter('All')
     setSourceFilter('All')
+    setManualShowStops(null)
     setActiveBranch('All campuses')
     setMode('live')
     setEtaTarget(null)
     setEtaResult(null)
+    setRouteMenuOpen(false)
+    setShowOptionsPanel(false)
     setFitTrigger((c) => c + 1)
   }
 
@@ -638,7 +674,17 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
     Boolean(searchQuery) ||
     statusFilter !== 'All' ||
     sourceFilter !== 'All' ||
-    activeBranch !== 'All campuses'
+    activeBranch !== 'All campuses' ||
+    manualShowStops !== null
+
+  const routeButtonLabel = useMemo(() => {
+    if (selectedRouteCodes.length === 0) return `All routes (${availableRoutes.length})`
+    if (selectedRouteCodes.length === 1) {
+      const r = routes.find((item) => item.code === selectedRouteCodes[0])
+      return r ? `${r.code} · ${r.name}` : selectedRouteCodes[0]
+    }
+    return `${selectedRouteCodes.length} routes (${selectedRouteCodes.join(', ')})`
+  }, [selectedRouteCodes, availableRoutes.length, routes])
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#e9efec]">
@@ -675,7 +721,7 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
           <LiveMapController
             routes={visibleRoutes}
             showRoutes={showRoutes}
-            focusedRouteCode={activeRouteObj?.code}
+            focusedRouteCodes={focusedRouteCodes}
             playbackPoints={playbackPoints}
             fitPoints={fitPoints}
             fitTrigger={fitTrigger}
@@ -693,7 +739,7 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
             </div>
           </AdvancedMarker>
 
-          {/* Route Stops */}
+          {/* Route Stops (progressive: shown when route(s) or vehicle selected, or toggled on) */}
           {visibleStops.map((stop) => (
             <AdvancedMarker
               key={stop.name}
@@ -723,14 +769,12 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
             filteredVehicles.map((v) => {
               const pos = getBusPosition(v)
               const gps = gpsDevices.find((g) => g.vehicleId === v.id)
-              const drv = drivers.find((d) => d.id === v.assignedDriverId)
               if (!pos || !gps) return null
               return (
                 <DispatchBusMarker
                   key={v.id}
                   vehicle={v}
                   gps={gps}
-                  driverName={drv?.fullName ?? 'Unassigned'}
                   position={pos}
                   isSelected={selectedVehicle?.id === v.id}
                   onSelect={handleSelectVehicle}
@@ -740,33 +784,110 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
         </GoogleMap>
       )}
 
-      {/* Minimal Floating Top Control Bar — leaves maximum map area open */}
+      {/* Minimal Floating Top Bar: Route(s) + Vehicle + Options (default full-map view) */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-10 flex flex-wrap items-center justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-1.5 rounded-xl border border-[#d6e2db] bg-white/95 p-1.5 shadow-md backdrop-blur-md">
-          {/* Route Selector */}
-          <Select value={routeFilter} onValueChange={(v) => handleSelectRoute(v ?? 'ALL')}>
-            <SelectTrigger className="h-8 w-[175px] border-[#e2eae5] bg-[#fafcfb] text-[10px] font-medium" aria-label="Select route">
-              <SelectValue>
-                {(val: string | null) => {
-                  if (!val || val === 'ALL') return `All routes (${visibleRoutes.length})`
-                  const r = routes.find((item) => item.code === val)
-                  return r ? `${r.code} · ${r.name}` : val
-                }}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">All routes ({routes.length})</SelectItem>
-              {routes.map((r) => (
-                <SelectItem key={r.code} value={r.code}>
-                  {r.code} · {r.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* Multi-Route Selector */}
+          <div className="relative" ref={routeMenuRef}>
+            <button
+              type="button"
+              onClick={() => {
+                setRouteMenuOpen((o) => !o)
+                setShowOptionsPanel(false)
+              }}
+              aria-label="Select route or routes"
+              className={cn(
+                'flex h-8 w-[185px] items-center justify-between gap-1.5 rounded-lg border px-2.5 text-[10px] font-medium transition',
+                selectedRouteCodes.length > 0
+                  ? 'border-[#176f5f]/40 bg-[#eef7f2] text-[#124c42]'
+                  : 'border-[#e2eae5] bg-[#fafcfb] text-[#19332e] hover:border-[#b9d0c4]',
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Route className="h-3.5 w-3.5 shrink-0 text-[#176f5f]" />
+                <span className="truncate">{routeButtonLabel}</span>
+              </span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#76857f]" />
+            </button>
+
+            {routeMenuOpen && (
+              <div className="absolute top-10 left-0 z-30 w-[265px] rounded-xl border border-[#d6e2db] bg-white p-2 shadow-xl">
+                <div className="mb-1.5 flex items-center justify-between px-1">
+                  <span className="text-[10px] font-bold text-[#19332e]">Select route(s)</span>
+                  {selectedRouteCodes.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearRoutes}
+                      className="text-[9px] font-semibold text-[#176f5f] hover:underline"
+                    >
+                      Show all routes
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={clearRoutes}
+                  className={cn(
+                    'mb-1 flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-[10px] transition',
+                    selectedRouteCodes.length === 0
+                      ? 'bg-[#eef7f2] font-semibold text-[#124c42]'
+                      : 'text-[#52645e] hover:bg-[#f4f8f5]',
+                  )}
+                >
+                  <span>All routes ({availableRoutes.length})</span>
+                  {selectedRouteCodes.length === 0 && <Check className="h-3.5 w-3.5 text-[#176f5f]" />}
+                </button>
+
+                <div className="max-h-[220px] space-y-0.5 overflow-y-auto border-t border-[#edf2ef] pt-1">
+                  {availableRoutes.map((r) => {
+                    const checked = selectedRouteCodes.includes(r.code)
+                    const busCount = vehicles.filter(
+                      (v) => v.assignedRouteCode === r.code && (!parentAllowedVehicleIds || parentAllowedVehicleIds.has(v.id)),
+                    ).length
+                    return (
+                      <button
+                        key={r.code}
+                        type="button"
+                        onClick={() => toggleRouteCode(r.code)}
+                        className={cn(
+                          'flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-[10px] transition',
+                          checked ? 'bg-[#eef7f2] font-semibold text-[#124c42]' : 'text-[#31584e] hover:bg-[#f6faf7]',
+                        )}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={cn(
+                              'grid h-3.5 w-3.5 shrink-0 place-items-center rounded border',
+                              checked ? 'border-[#176f5f] bg-[#176f5f] text-white' : 'border-[#c5d3cb] bg-white',
+                            )}
+                          >
+                            {checked && <Check className="h-2.5 w-2.5" />}
+                          </span>
+                          <span className="truncate">
+                            <strong>{r.code}</strong> · {r.name}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-[9px] text-[#76857f]">{busCount} bus</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Vehicle Selector */}
           <Select value={selectedVehicleId} onValueChange={(v) => handleSelectVehicle(v ?? 'NONE')}>
-            <SelectTrigger className="h-8 w-[190px] border-[#e2eae5] bg-[#fafcfb] text-[10px] font-medium" aria-label="Select vehicle">
+            <SelectTrigger
+              className={cn(
+                'h-8 w-[190px] text-[10px] font-medium',
+                selectedVehicle
+                  ? 'border-[#176f5f]/40 bg-[#eef7f2] text-[#124c42]'
+                  : 'border-[#e2eae5] bg-[#fafcfb]',
+              )}
+              aria-label="Select vehicle"
+            >
               <SelectValue>
                 {(val: string | null) => {
                   if (!val || val === 'NONE') return `Select vehicle (${filteredVehicles.length})`
@@ -776,7 +897,7 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="NONE">All vehicles (Full map view)</SelectItem>
+              <SelectItem value="NONE">All vehicles ({filteredVehicles.length})</SelectItem>
               {filteredVehicles.map((v) => {
                 const g = gpsDevices.find((d) => d.vehicleId === v.id)
                 const connected = g?.connectivity === 'Connected'
@@ -789,36 +910,23 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
             </SelectContent>
           </Select>
 
-          {/* Controls & Filters Toggle */}
+          {/* Secondary Map & Filter Options (collapsed by default) */}
           <Button
             size="sm"
-            variant={showFiltersPanel || hasExtraFilters ? 'secondary' : 'outline'}
+            variant={showOptionsPanel || hasExtraFilters ? 'secondary' : 'outline'}
             className="h-8 px-2.5 text-[10px]"
             onClick={() => {
-              setShowFiltersPanel((p) => !p)
-              setShowFleetList(false)
+              setShowOptionsPanel((p) => !p)
+              setRouteMenuOpen(false)
             }}
+            aria-label="Map and filter options"
           >
-            <SlidersHorizontal className="mr-1 h-3.5 w-3.5" />
-            Controls
+            <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1" />
+            <span className="hidden sm:inline">Options</span>
             {hasExtraFilters && <span className="ml-1 h-1.5 w-1.5 rounded-full bg-[#176f5f]" />}
           </Button>
 
-          {/* Fleet Drawer Toggle */}
-          <Button
-            size="sm"
-            variant={showFleetList ? 'secondary' : 'outline'}
-            className="h-8 px-2.5 text-[10px]"
-            onClick={() => {
-              setShowFleetList((f) => !f)
-              setShowFiltersPanel(false)
-            }}
-          >
-            <ListFilter className="mr-1 h-3.5 w-3.5" />
-            Vehicles ({filteredVehicles.length})
-          </Button>
-
-          {(routeFilter !== 'ALL' || selectedVehicleId !== 'NONE' || hasExtraFilters) && (
+          {(selectedRouteCodes.length > 0 || selectedVehicleId !== 'NONE' || hasExtraFilters) && (
             <Button
               size="sm"
               variant="ghost"
@@ -831,15 +939,23 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
           )}
         </div>
 
-        {/* Right Compact Map Telemetry & Fit Pill */}
+        {/* Right Minimal Live Status & Fit Button */}
         <div className="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-[#d6e2db] bg-white/95 p-1.5 shadow-md backdrop-blur-md">
-          <span className="inline-flex items-center gap-1 px-2 text-[10px] font-semibold text-[#176f5f]">
+          <span className="inline-flex items-center gap-1 px-1.5 text-[10px] font-semibold text-[#176f5f]">
             <Wifi className="h-3 w-3" /> {connectedCount} live
           </span>
           {overspeedCount > 0 && (
-            <span className="inline-flex items-center gap-1 pr-1 text-[10px] font-semibold text-[#bd5c4d]">
-              <AlertTriangle className="h-3 w-3" /> {overspeedCount} speed
-            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter((prev) => (prev === 'Overspeed' ? 'All' : 'Overspeed'))
+                setFitTrigger((c) => c + 1)
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-[#fdf3f1] px-1.5 py-0.5 text-[10px] font-semibold text-[#bd5c4d] hover:bg-[#fae4df]"
+              title="Filter overspeeding vehicles"
+            >
+              <AlertTriangle className="h-3 w-3" /> {overspeedCount}
+            </button>
           )}
           <Button
             size="sm"
@@ -853,16 +969,16 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
         </div>
       </div>
 
-      {/* Collapsible Controls & Extra Filters Popover (Hidden by default) */}
-      {showFiltersPanel && (
-        <div className="absolute top-16 left-3 z-20 w-[min(360px,calc(100vw-24px))] rounded-2xl border border-[#d6e2db] bg-white/98 p-3.5 shadow-xl backdrop-blur-md">
+      {/* Collapsible Map & Filter Options Popover (Hidden by default) */}
+      {showOptionsPanel && (
+        <div className="absolute top-16 left-3 z-20 w-[min(340px,calc(100vw-24px))] rounded-2xl border border-[#d6e2db] bg-white/98 p-3.5 shadow-xl backdrop-blur-md">
           <div className="mb-2.5 flex items-center justify-between">
-            <strong className="text-[11px] font-bold text-[#19332e]">Map &amp; Filter Controls</strong>
+            <strong className="text-[11px] font-bold text-[#19332e]">Map &amp; Filter Options</strong>
             <button
               type="button"
-              onClick={() => setShowFiltersPanel(false)}
+              onClick={() => setShowOptionsPanel(false)}
               className="rounded p-1 text-[#76857f] hover:bg-[#edf3ef]"
-              aria-label="Close controls"
+              aria-label="Close options"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -941,7 +1057,7 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
               <Button size="sm" variant={showRoutes ? 'secondary' : 'outline'} className="h-7 px-2 text-[10px]" onClick={() => setShowRoutes((s) => !s)}>
                 <Route className="mr-1 h-3 w-3" /> Routes
               </Button>
-              <Button size="sm" variant={showStops ? 'secondary' : 'outline'} className="h-7 px-2 text-[10px]" onClick={() => setShowStops((s) => !s)}>
+              <Button size="sm" variant={showStops ? 'secondary' : 'outline'} className="h-7 px-2 text-[10px]" onClick={() => setManualShowStops(!showStops)}>
                 <MapPin className="mr-1 h-3 w-3" /> Stops
               </Button>
               <Button size="sm" variant={followSelected ? 'secondary' : 'outline'} className="h-7 px-2 text-[10px]" onClick={() => setFollowSelected((f) => !f)}>
@@ -976,99 +1092,62 @@ export function LiveTrackingPage({ onOpenBusProfile, onOpenGpsLogs }: LiveTracki
         </div>
       )}
 
-      {/* Collapsible Floating Fleet List Overlay (Hidden by default) */}
-      {showFleetList && (
-        <div className="absolute top-16 left-3 z-20 flex max-h-[calc(100%-84px)] w-[min(340px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[#d6e2db] bg-white/98 shadow-xl backdrop-blur-md">
-          <div className="flex shrink-0 items-center justify-between border-b border-[#edf2ef] px-3.5 py-2.5">
-            <div>
-              <strong className="text-[11px] font-bold text-[#19332e]">Fleet Vehicles ({filteredVehicles.length})</strong>
-              <p className="text-[9px] text-[#76857f]">Select any bus to inspect on map</p>
+      {/* Progressive Route Summary & Vehicle Chips — ONLY shown when route(s) are selected and no vehicle is locked */}
+      {selectedRoutes.length > 0 && !selectedVehicle && (
+        <div className="absolute bottom-3 left-3 z-10 w-[min(520px,calc(100vw-24px))] rounded-2xl border border-[#d6e2db] bg-white/95 p-3 shadow-lg backdrop-blur-md">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              {selectedRoutes.map((r) => (
+                <Badge key={r.code} className="bg-[#176f5f] text-white">
+                  {r.code} · {r.name}
+                </Badge>
+              ))}
+              <span className="text-[#52645e]">
+                {selectedRoutes.reduce((sum, r) => sum + r.stops.length, 0)} stops ·{' '}
+                {selectedRoutes.reduce((sum, r) => sum + r.distanceKm, 0).toFixed(1)} km
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => setShowFleetList(false)}
-              className="rounded p-1 text-[#76857f] hover:bg-[#edf3ef]"
-              aria-label="Close fleet list"
+              onClick={clearRoutes}
+              className="rounded-md p-1 text-[#76857f] hover:bg-[#edf3ef]"
+              title="Clear route selection"
+              aria-label="Clear route selection"
             >
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
-            {filteredVehicles.map((v) => {
-              const gps = gpsDevices.find((g) => g.vehicleId === v.id)
-              const drv = drivers.find((d) => d.id === v.assignedDriverId)
-              const isSelected = selectedVehicle?.id === v.id
-              const isConnected = gps?.connectivity === 'Connected'
-              const isOverspeed = isConnected && (gps?.currentSpeedKmh ?? 0) > (gps?.speedLimitKmh ?? v.speedLimitKmh)
-              const isDriverApp = gps?.source === 'Driver mobile app'
-
-              return (
-                <button
-                  key={v.id}
-                  type="button"
-                  onClick={() => {
-                    handleSelectVehicle(v.id)
-                    setShowFleetList(false)
-                  }}
-                  className={cn(
-                    'w-full rounded-xl border p-2.5 text-left transition',
-                    isSelected
-                      ? 'border-[#176f5f] bg-[#f2f8f5]'
-                      : 'border-[#e8eeea] bg-white hover:border-[#bfd4c9] hover:bg-[#fafcfb]',
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            'h-2 w-2 shrink-0 rounded-full',
-                            !isConnected ? 'bg-[#bb7250]' : isOverspeed ? 'bg-[#bd5c4d]' : 'bg-[#258875]',
-                          )}
-                        />
-                        <strong className="truncate text-[12px] font-bold text-[#19332e]">{v.registrationNumber}</strong>
-                        <Badge variant="outline" className="h-4 px-1 text-[8px]">{v.fleetNumber}</Badge>
-                      </div>
-                      <div className="mt-0.5 truncate text-[10px] text-[#52645e]">
-                        {drv?.fullName ?? 'Unassigned driver'} · Route {v.assignedRouteCode ?? '—'}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {isConnected ? (
-                        <span className={cn('text-[12px] font-bold', isOverspeed ? 'text-[#bd5c4d]' : 'text-[#176f5f]')}>
-                          {gps?.currentSpeedKmh ?? 0} km/h
-                        </span>
-                      ) : (
-                        <Badge variant="outline" className="border-[#e8c6b7] bg-[#fcf6f2] text-[8px] text-[#a85e3d]">
-                          {gps?.connectivity ?? 'Offline'}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-                  <div className="mt-1.5 flex items-center justify-between text-[9px] text-[#76857f]">
-                    <span className="inline-flex items-center gap-1 truncate">
-                      {isDriverApp ? <Smartphone className="h-2.5 w-2.5 text-[#176f5f]" /> : <Radio className="h-2.5 w-2.5 text-[#176f5f]" />}
-                      <span className="truncate">{gps?.currentStopName ?? 'No live coordinates'}</span>
-                    </span>
-                    <span className="font-mono text-[8px]">{gps?.gpsTimestamp ?? '—'}</span>
-                  </div>
-                </button>
-              )
-            })}
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {filteredVehicles.length === 0 ? (
+              <span className="text-[10px] text-[#76857f]">No vehicles currently assigned to the selected route(s).</span>
+            ) : (
+              filteredVehicles.map((v) => {
+                const g = gpsDevices.find((d) => d.vehicleId === v.id)
+                const connected = g?.connectivity === 'Connected'
+                const overspeed = connected && (g?.currentSpeedKmh ?? 0) > (g?.speedLimitKmh ?? v.speedLimitKmh)
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => handleSelectVehicle(v.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#d9e5de] bg-[#f7faf8] px-2.5 py-1.5 text-[10px] font-medium text-[#19332e] transition hover:border-[#176f5f] hover:bg-[#eef7f2]"
+                  >
+                    <Bus className={cn('h-3 w-3', connected ? 'text-[#176f5f]' : 'text-[#bb7250]')} />
+                    <strong>{v.registrationNumber}</strong>
+                    <span className="text-[#76857f]">({v.assignedRouteCode})</span>
+                    {connected ? (
+                      <span className={cn('font-mono font-bold', overspeed ? 'text-[#bd5c4d]' : 'text-[#176f5f]')}>
+                        {g?.currentSpeedKmh ?? 0} km/h
+                      </span>
+                    ) : (
+                      <span className="text-[9px] text-[#a85e3d]">{g?.connectivity ?? 'Offline'}</span>
+                    )}
+                  </button>
+                )
+              })
+            )}
           </div>
-        </div>
-      )}
-
-      {/* Progressive Route Pill when a specific route is chosen (and no single vehicle card is open) */}
-      {activeRouteObj && !selectedVehicle && (
-        <div className="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2 rounded-xl border border-[#d6e2db] bg-white/95 px-3 py-2 text-[10px] shadow-md backdrop-blur-md">
-          <Badge className="bg-[#176f5f] text-white">{activeRouteObj.code}</Badge>
-          <strong className="text-[#19332e]">{activeRouteObj.name}</strong>
-          <span className="text-[#52645e]">
-            {activeRouteObj.stops.length} stops · {activeRouteObj.distanceKm} km · Limit {activeRouteObj.speedLimitKmh} km/h
-          </span>
-          <span className="text-[#76857f]">· {filteredVehicles.length} assigned bus(es)</span>
         </div>
       )}
 

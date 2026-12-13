@@ -25,6 +25,10 @@ import type {
   GuardianRelationship,
   Student,
 } from '@/lib/school-ops/types'
+import {
+  StudentQrPassCard,
+  resizeStudentPhotoToDataUrl,
+} from '@/components/school-ops/student-qr-card'
 import { cn } from '@/lib/utils'
 
 const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
@@ -76,12 +80,14 @@ interface StudentRegistrationWizardProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editStudent?: Student | null
+  onStudentCreated?: (student: Student) => void
 }
 
 export function StudentRegistrationWizard({
   open,
   onOpenChange,
   editStudent,
+  onStudentCreated,
 }: StudentRegistrationWizardProps) {
   const {
     students,
@@ -101,6 +107,7 @@ export function StudentRegistrationWizard({
   const [dateOfBirth, setDateOfBirth] = useState('2016-06-15')
   const [gender, setGender] = useState<'Male' | 'Female' | 'Prefer not to say'>('Female')
   const [photoName, setPhotoName] = useState('')
+  const [photoDataUrl, setPhotoDataUrl] = useState<string>('')
   const [className, setClassName] = useState('Standard 4A')
   const [academicYear, setAcademicYear] = useState('2026')
   const [branch, setBranch] = useState('Main Campus')
@@ -128,6 +135,7 @@ export function StudentRegistrationWizard({
       setDateOfBirth(editStudent.dateOfBirth ?? '2016-06-15')
       setGender(editStudent.gender ?? 'Female')
       setPhotoName(editStudent.photoName ?? '')
+      setPhotoDataUrl(editStudent.photoDataUrl ?? '')
       setClassName(editStudent.className)
       setAcademicYear(editStudent.academicYear)
       setBranch(editStudent.branch)
@@ -175,6 +183,7 @@ export function StudentRegistrationWizard({
       setDateOfBirth('2016-06-15')
       setGender('Female')
       setPhotoName('')
+      setPhotoDataUrl('')
       setClassName('Standard 4A')
       setAcademicYear('2026')
       setBranch(activeBranch === 'All campuses' ? 'Main Campus' : activeBranch)
@@ -257,6 +266,7 @@ export function StudentRegistrationWizard({
         dateOfBirth,
         gender,
         photoName: photoName || undefined,
+        photoDataUrl: photoDataUrl || undefined,
         className: className.trim() || 'Standard 4A',
         academicYear,
         branch,
@@ -279,15 +289,46 @@ export function StudentRegistrationWizard({
       toast.success(`Saved ${res.student.fullName} as a Draft registration.`)
     } else {
       toast.success(
-        `${res.student.fullName} activated · ${res.linkedGuardiansCount} guardian(s) linked · ${
-          res.newInvitationsCount > 0 ? `${res.newInvitationsCount} single-use OTP invite(s) sent` : 'matched existing parent account'
-        }.`,
+        `${res.student.fullName} activated · ${res.linkedGuardiansCount} guardian(s) linked · QR Bus Pass ready.`,
       )
+      if (!editStudent && onStudentCreated) {
+        onStudentCreated(res.student)
+      }
     }
   }
 
-  const qrTokenPreview = `GD-QR-${admissionNumber.replace(/[^A-Z0-9]/gi, '').slice(-6) || 'NEW'}-${requiresTransport ? routeCode : 'DAY'}`
+  const cleanAdmPreview = admissionNumber.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(-8)
+  const qrTokenPreview = editStudent?.qrCodeToken || `GD-PASS-${cleanAdmPreview || 'NEW'}`
   const selectedBus = vehicles.find((v) => v.id === assignedVehicleId)
+  const previewStudent: Student = {
+    id: editStudent?.id ?? 'preview-stu',
+    admissionNumber: admissionNumber.trim() || 'GD-2026-NEW',
+    fullName: fullName.trim() || 'New Student',
+    dateOfBirth,
+    gender,
+    photoName: photoName || undefined,
+    photoDataUrl: photoDataUrl || undefined,
+    className: className.trim() || 'Standard 4A',
+    academicYear,
+    branch,
+    requiresTransport,
+    routeCode: requiresTransport ? routeCode : 'NO-BUS',
+    assignedStop: requiresTransport ? pickupStop : 'Campus Drop-off Only',
+    pickupStop: requiresTransport ? pickupStop : undefined,
+    dropoffStop: requiresTransport ? dropoffStop : undefined,
+    serviceDirection,
+    scheduleDays,
+    transportStartDate,
+    qrCodeToken: qrTokenPreview,
+    assignedVehicleId: requiresTransport ? (selectedBus?.id ?? '') : '',
+    parentId: editStudent?.parentId ?? 'preview-par',
+    guardianName: guardians[0]?.fullName || 'Primary Guardian',
+    guardianPhone: guardians[0]?.phone || '+255 7XX XXX XXX',
+    guardianEmail: guardians[0]?.email || '',
+    relationship: guardians[0]?.relationship || 'Parent',
+    notificationChannels: guardians[0]?.notificationChannels ?? ['SMS'],
+    status,
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -392,17 +433,52 @@ export function StudentRegistrationWizard({
               </Select>
             </div>
             <div className="record-form-field record-form-field-wide">
-              <label>Student photo (optional · used on attendant QR roster)</label>
-              <div className="flex items-center gap-3">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    if (file) setPhotoName(file.name)
-                  }}
-                />
-                {photoName && <Badge variant="secondary" className="shrink-0 text-[9px]">{photoName}</Badge>}
+              <label>Student profile photo (appears directly on the printable QR pass card &amp; attendant scanner)</label>
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-2.5">
+                {photoDataUrl ? (
+                  <img
+                    src={photoDataUrl}
+                    alt={fullName || 'Student photo'}
+                    className="h-14 w-12 shrink-0 rounded-lg border border-[#cbe0d5] object-cover"
+                  />
+                ) : (
+                  <div className="grid h-14 w-12 shrink-0 place-items-center rounded-lg border border-dashed border-[#c2d4ca] bg-white text-[10px] font-bold text-[#76857f]">
+                    ID
+                  </div>
+                )}
+                <div className="min-w-0 flex-1 space-y-1">
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    className="bg-white"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        const resized = await resizeStudentPhotoToDataUrl(file)
+                        setPhotoName(resized.photoName)
+                        setPhotoDataUrl(resized.photoDataUrl)
+                      } catch {
+                        toast.error('Could not load selected image file.')
+                      }
+                    }}
+                  />
+                  {photoName && (
+                    <div className="flex items-center gap-2 text-[9px] text-[#176f5f]">
+                      <Badge variant="secondary" className="text-[9px]">{photoName}</Badge>
+                      <button
+                        type="button"
+                        className="text-[#bd5c4d] hover:underline"
+                        onClick={() => {
+                          setPhotoName('')
+                          setPhotoDataUrl('')
+                        }}
+                      >
+                        Remove photo
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -707,25 +783,32 @@ export function StudentRegistrationWizard({
         {/* STEP 4 */}
         {step === 4 && (
           <div className="space-y-3">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+                <span className="flex items-center gap-1.5">
+                  <QrCode className="h-3.5 w-3.5 text-[#176f5f]" /> Auto-Generated Reusable QR Pass Card Preview
+                </span>
+                <span className="font-mono text-[#176f5f]">{qrTokenPreview}</span>
+              </div>
+              <StudentQrPassCard
+                student={previewStudent}
+                bus={selectedBus}
+                route={selectedRoute}
+                compact
+              />
+            </div>
+
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[10px]">
                 <div className="mb-1.5 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
-                  <GraduationCap className="h-3.5 w-3.5 text-[#176f5f]" /> Student &amp; QR Badge
+                  <GraduationCap className="h-3.5 w-3.5 text-[#176f5f]" /> Student Summary
                 </div>
                 <strong className="block text-[13px] text-[#19332e]">{fullName || 'Unnamed Student'}</strong>
                 <div className="mt-1 space-y-0.5 text-[#52645e]">
                   <div>Admission No: <strong>{admissionNumber}</strong></div>
                   <div>Class &amp; Campus: <strong>{className} · {branch}</strong></div>
                   <div>DOB / Gender: <strong>{dateOfBirth} · {gender}</strong></div>
-                </div>
-                <div className="mt-3 flex items-center gap-2.5 rounded-lg border border-[#d6e7dd] bg-white p-2.5">
-                  <div className="grid h-10 w-10 place-items-center rounded-lg bg-[#e8f3ee] text-[#176f5f]">
-                    <QrCode className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold text-[#19332e]">Generated Transport QR Badge</div>
-                    <div className="font-mono text-[9px] text-[#176f5f]">{qrTokenPreview}</div>
-                  </div>
+                  <div>Permanent Pass ID: <strong className="font-mono text-[#176f5f]">{qrTokenPreview}</strong></div>
                 </div>
               </div>
 

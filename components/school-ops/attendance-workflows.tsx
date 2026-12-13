@@ -1,9 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  AlertTriangle, Bell, Check, ChevronRight, CircleHelp, Clock3, Cloud, CloudOff,
-  Edit3, Plus, QrCode, Radio, RotateCcw, Search, ShieldCheck, UserPlus, UserRoundCheck, Wifi, WifiOff,
+  AlertTriangle, Bell, Camera, Check, ChevronRight, CircleHelp, Clock3, Cloud, CloudOff,
+  Edit3, Plus, QrCode, Radio, RotateCcw, Search, ShieldCheck, Trash2, UserPlus, UserRoundCheck, Wifi, WifiOff, X,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
@@ -14,9 +14,15 @@ import { Input } from '@/components/ui/input'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import {
+  StudentPhotoAvatar,
+  StudentQrCardDialog,
+  getStudentQrToken,
+  resolveStudentByQr,
+} from '@/components/school-ops/student-qr-card'
 import { TODAY_ISO } from '@/lib/school-ops/seed-data'
 import { useSchoolOps } from '@/lib/school-ops/store'
-import type { ClassAttendanceStatus, NotificationChannel, TransportEventType } from '@/lib/school-ops/types'
+import type { ClassAttendanceStatus, NotificationChannel, Student, TransportEventType } from '@/lib/school-ops/types'
 import { cn } from '@/lib/utils'
 
 const STAGES: TransportEventType[] = [
@@ -36,10 +42,15 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
     inspections,
     getBusCompliance,
     getDriverEligibility,
+    canCreateModule,
+    canEditModule,
     recordBusAttendanceEvent,
     syncOfflineEvents,
     updateTripStatus,
   } = useSchoolOps()
+
+  const canRecordBusAttendance = canCreateModule('Attendance') || canEditModule('Attendance')
+  const canToggleTrip = canEditModule('Trips & routes') || canCreateModule('Attendance')
 
   const [selectedTripId, setSelectedTripId] = useState(trips[0]?.id ?? 'trp-001')
   const [stage, setStage] = useState<TransportEventType>('Morning boarding')
@@ -48,6 +59,17 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
   const [manualOpen, setManualOpen] = useState(false)
   const [manualStudentId, setManualStudentId] = useState('')
   const [manualReason, setManualReason] = useState('')
+  const [qrInput, setQrInput] = useState('')
+  const [lastScanned, setLastScanned] = useState<{
+    student: Student
+    routeMismatch: boolean
+    recorded: boolean
+    statusNote: string
+  } | null>(null)
+  const [qrCardStudentId, setQrCardStudentId] = useState<string | null>(null)
+  const [cameraOpen, setCameraOpen] = useState(false)
+  const [cameraError, setCameraError] = useState<string | null>(null)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
 
   const activeTrip = trips.find((t) => t.id === selectedTripId) ?? trips[0]
   const activeBus = vehicles.find((v) => v.id === activeTrip?.vehicleId)
@@ -62,7 +84,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
   }, [students, activeTrip])
 
   const visibleRoster = tripRoster.filter((s) =>
-    `${s.fullName} ${s.className} ${s.assignedStop} ${s.admissionNumber}`.toLowerCase().includes(search.toLowerCase()),
+    `${s.fullName} ${s.className} ${s.assignedStop} ${s.admissionNumber} ${s.qrCodeToken ?? ''}`.toLowerCase().includes(search.toLowerCase()),
   )
 
   const todayEvents = useMemo(
@@ -79,6 +101,128 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
     (s) => !todayEvents.some((e) => e.studentId === s.id && e.evidenceState !== 'Missing evidence'),
   )
 
+  const processStudentQrScan = (studentToScan: Student, recordAttendance = true) => {
+    if (!activeTrip) return
+    const onThisTrip =
+      studentToScan.requiresTransport !== false &&
+      (studentToScan.routeCode === activeTrip.routeCode || studentToScan.assignedVehicleId === activeTrip.vehicleId)
+
+    if (!recordAttendance) {
+      setLastScanned({
+        student: studentToScan,
+        routeMismatch: !onThisTrip,
+        recorded: false,
+        statusNote: 'Card info loaded without recording attendance.',
+      })
+      return
+    }
+
+    if (activeTrip.status === 'Scheduled') {
+      setLastScanned({
+        student: studentToScan,
+        routeMismatch: !onThisTrip,
+        recorded: false,
+        statusNote: 'Start the trip first to capture boarding/arrival timestamps.',
+      })
+      toast.error('Start the trip first after confirming the pre-trip inspection.')
+      return
+    }
+
+    const res = recordBusAttendanceEvent({
+      studentId: studentToScan.id,
+      tripId: activeTrip.id,
+      eventType: stage,
+      method: 'QR scan',
+      offline,
+      recorderName: activeTrip.attendantName,
+      deviceId: 'TAB-BUS01-A',
+    })
+    setLastScanned({
+      student: studentToScan,
+      routeMismatch: !onThisTrip,
+      recorded: res.ok,
+      statusNote: res.message,
+    })
+    if (res.ok) {
+      toast.success(offline ? `${res.message} Saved offline.` : res.message)
+    } else {
+      toast.info(res.message)
+    }
+  }
+
+  const handleQrTokenSubmit = (rawOverride?: string) => {
+    const raw = (rawOverride ?? qrInput).trim()
+    if (!raw) {
+      toast.error('Scan or enter a student QR Pass ID or Admission Number.')
+      return
+    }
+    const matched = resolveStudentByQr(students, raw)
+    if (!matched) {
+      toast.error(`No student matched QR token "${raw}".`)
+      return
+    }
+    setQrInput('')
+    processStudentQrScan(matched, canRecordBusAttendance)
+  }
+
+  const qrSubmitRef = useRef(handleQrTokenSubmit)
+  qrSubmitRef.current = handleQrTokenSubmit
+
+  useEffect(() => {
+    if (!cameraOpen) return
+    let stopped = false
+    let stream: MediaStream | null = null
+    let timer: ReturnType<typeof setInterval> | null = null
+
+    const startCamera = async () => {
+      setCameraError(null)
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Camera access is unavailable in this browser context. Use a QR scanner gun or paste Pass ID below.')
+        return
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
+        if (stopped) {
+          stream.getTracks().forEach((t) => t.stop())
+          return
+        }
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream
+          await videoRef.current.play().catch(() => {})
+        }
+        const Detector = (window as unknown as { BarcodeDetector?: new (opts?: { formats?: string[] }) => { detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>> } }).BarcodeDetector
+        if (!Detector) {
+          setCameraError('Camera preview active, but live QR auto-decode requires Chrome/Edge BarcodeDetector. Type or paste Pass ID below.')
+          return
+        }
+        const detector = new Detector({ formats: ['qr_code'] })
+        timer = setInterval(async () => {
+          if (stopped || !videoRef.current || videoRef.current.readyState < 2) return
+          try {
+            const codes = await detector.detect(videoRef.current)
+            const rawVal = codes.find((c) => c.rawValue)?.rawValue
+            if (rawVal) {
+              setCameraOpen(false)
+              qrSubmitRef.current(rawVal)
+            }
+          } catch {
+            // Ignore transient frame decode errors
+          }
+        }, 450)
+      } catch {
+        setCameraError('Camera permission denied or no camera found. Use Pass ID / USB scanner input below.')
+      }
+    }
+
+    void startCamera()
+
+    return () => {
+      stopped = true
+      if (timer) clearInterval(timer)
+      if (stream) stream.getTracks().forEach((t) => t.stop())
+    }
+  }, [cameraOpen])
+
   const handleQrScan = () => {
     if (!activeTrip) return
     if (activeTrip.status === 'Scheduled') {
@@ -89,17 +233,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
       toast.info(`All ${tripRoster.length} roster students already have ${stage} recorded.`)
       return
     }
-    const res = recordBusAttendanceEvent({
-      studentId: nextUnscanned.id,
-      tripId: activeTrip.id,
-      eventType: stage,
-      method: 'QR scan',
-      offline,
-      recorderName: activeTrip.attendantName,
-      deviceId: 'TAB-BUS01-A',
-    })
-    if (res.ok) toast.success(offline ? `${res.message} Saved offline.` : res.message)
-    else toast.error(res.message)
+    processStudentQrScan(nextUnscanned, true)
   }
 
   const handleManualSubmit = () => {
@@ -250,43 +384,139 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
             </div>
 
             <div className="scan-action-panel">
-              <div className="scan-animation">
-                <span className="scan-corner scan-tl" />
-                <span className="scan-corner scan-tr" />
-                <span className="scan-corner scan-bl" />
-                <span className="scan-corner scan-br" />
-                <QrCode />
-              </div>
-              <div className="scan-action-copy">
-                <Badge variant="secondary" className="stage-badge">{stage}</Badge>
-                <h3>{nextUnscanned ? `Ready to scan: ${nextUnscanned.fullName}` : `All ${tripRoster.length} roster students recorded`}</h3>
-                <p>
-                  {stage.includes('Arrival')
-                    ? 'Arrival is verified independently. Boarding scans never mark a student as arrived.'
-                    : 'Records student ID, bus, trip, timestamp, recorder and device ID.'}
-                </p>
-                <div className="scan-last">
-                  <span className="scan-success"><Check /></span>
-                  <span>Next stop: <strong>{nextUnscanned?.assignedStop ?? 'Route complete'}</strong></span>
+              {lastScanned ? (
+                <StudentPhotoAvatar student={lastScanned.student} size="lg" className="border-2 border-[#176f5f]" />
+              ) : nextUnscanned ? (
+                <StudentPhotoAvatar student={nextUnscanned} size="lg" />
+              ) : (
+                <div className="scan-animation">
+                  <span className="scan-corner scan-tl" />
+                  <span className="scan-corner scan-tr" />
+                  <span className="scan-corner scan-bl" />
+                  <span className="scan-corner scan-br" />
+                  <QrCode />
                 </div>
+              )}
+              <div className="scan-action-copy min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="secondary" className="stage-badge">{stage}</Badge>
+                  {lastScanned && (
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[9px]',
+                        lastScanned.routeMismatch
+                          ? 'border-[#e8dec5] bg-[#fcfaf3] text-[#8f5e3b]'
+                          : 'border-[#c8dfd3] bg-[#edf6f1] text-[#176f5f]',
+                      )}
+                    >
+                      {lastScanned.routeMismatch ? 'Route change alert' : 'Live QR verified'}
+                    </Badge>
+                  )}
+                </div>
+                {lastScanned ? (
+                  <>
+                    <h3>{lastScanned.student.fullName} · {lastScanned.student.className}</h3>
+                    <p>
+                      Pass <span className="font-mono font-semibold text-[#176f5f]">{getStudentQrToken(lastScanned.student)}</span> ·{' '}
+                      {lastScanned.student.requiresTransport === false
+                        ? 'Day scholar (No bus)'
+                        : `${lastScanned.student.routeCode} · Stop: ${lastScanned.student.pickupStop || lastScanned.student.assignedStop}`}{' '}
+                      · Guardian: {lastScanned.student.guardianName} ({lastScanned.student.guardianPhone})
+                    </p>
+                    <div className="scan-last">
+                      <span className={cn('scan-success', lastScanned.routeMismatch && 'bg-[#f8eee8] text-[#a85e3d]')}>
+                        {lastScanned.routeMismatch ? <AlertTriangle /> : <Check />}
+                      </span>
+                      <span>
+                        {lastScanned.statusNote}
+                        {lastScanned.routeMismatch && (
+                          <strong className="ml-1 text-[#a85e3d]">
+                            (Assigned to {lastScanned.student.routeCode}, not {activeTrip?.routeCode})
+                          </strong>
+                        )}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3>{nextUnscanned ? `Ready to scan: ${nextUnscanned.fullName}` : `All ${tripRoster.length} roster students recorded`}</h3>
+                    <p>
+                      {stage.includes('Arrival')
+                        ? 'Arrival is verified independently. Boarding scans never mark a student as arrived.'
+                        : 'Scan student QR card by camera, handheld QR gun, or Pass ID to verify photo, live route & attendance.'}
+                    </p>
+                    <div className="scan-last">
+                      <span className="scan-success"><Check /></span>
+                      <span>Next stop: <strong>{nextUnscanned?.assignedStop ?? 'Route complete'}</strong></span>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
 
-            <div className="scan-buttons">
-              <Button className="primary-action scan-button" onClick={handleQrScan}>
-                <QrCode data-icon="inline-start" /> Simulate QR scan
+            {/* Live QR Token / Scanner Gun + Camera Scan Bar */}
+            <form
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-[#dce6e0] bg-[#f8fbf9] p-2.5"
+              onSubmit={(e) => {
+                e.preventDefault()
+                handleQrTokenSubmit()
+              }}
+            >
+              <div className="relative min-w-[210px] flex-1">
+                <QrCode className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#176f5f]" />
+                <Input
+                  value={qrInput}
+                  onChange={(e) => setQrInput(e.target.value)}
+                  placeholder="Scan QR card / paste Pass ID (e.g. GD-PASS-...) or Admission No…"
+                  className="h-8 bg-white pl-8 font-mono text-[10px]"
+                  aria-label="Scan QR token or student admission number"
+                />
+              </div>
+              <Button type="submit" size="sm" className="primary-action h-8 text-[10px]">
+                <Check className="mr-1 h-3.5 w-3.5" /> Verify &amp; Scan
               </Button>
               <Button
+                type="button"
+                size="sm"
                 variant="outline"
-                className="scan-button"
-                onClick={() => {
-                  setManualStudentId(nextUnscanned?.id ?? tripRoster[0]?.id ?? '')
-                  setManualOpen(true)
-                }}
+                className="h-8 bg-white text-[10px]"
+                onClick={() => setCameraOpen((v) => !v)}
               >
-                <Search data-icon="inline-start" /> Manual digital list fallback
+                <Camera className="mr-1 h-3.5 w-3.5" /> {cameraOpen ? 'Stop Camera' : 'Camera Scan'}
               </Button>
-            </div>
+            </form>
+
+            {cameraOpen && (
+              <div className="space-y-2 rounded-xl border border-[#cde0d5] bg-[#10241f] p-3 text-white">
+                <div className="flex items-center justify-between text-[10px]">
+                  <span className="font-semibold">Point camera at a student&apos;s QR Pass Card</span>
+                  <button type="button" onClick={() => setCameraOpen(false)} className="rounded p-1 hover:bg-white/10">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <video ref={videoRef} muted playsInline className="max-h-56 w-full rounded-lg bg-black object-cover" />
+                {cameraError && <p className="text-[10px] text-[#f5cbb8]">{cameraError}</p>}
+              </div>
+            )}
+
+            {canRecordBusAttendance && (
+              <div className="scan-buttons">
+                <Button className="primary-action scan-button" onClick={handleQrScan}>
+                  <QrCode data-icon="inline-start" /> Scan next student ({nextUnscanned?.fullName.split(' ')[0] ?? 'Done'})
+                </Button>
+                <Button
+                  variant="outline"
+                  className="scan-button"
+                  onClick={() => {
+                    setManualStudentId(nextUnscanned?.id ?? tripRoster[0]?.id ?? '')
+                    setManualOpen(true)
+                  }}
+                >
+                  <Search data-icon="inline-start" /> Manual digital list fallback
+                </Button>
+              </div>
+            )}
 
             <div className={cn('sync-banner', offline && 'sync-banner-offline')}>
               <span>{offline ? <CloudOff /> : <Cloud />}</span>
@@ -340,16 +570,14 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                     onClick={() => onOpenStudent?.(student.id)}
                     className="roster-person text-left hover:underline"
                   >
-                    <span className="student-avatar">
-                      {student.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
-                    </span>
+                    <StudentPhotoAvatar student={student} size="xs" />
                     <span>
                       <strong>{student.fullName}</strong>
-                      <small>{student.className} · {student.admissionNumber}</small>
+                      <small>{student.className} · {getStudentQrToken(student)}</small>
                     </span>
                   </button>
                   <span className="roster-stop">{student.assignedStop}</span>
-                  <span>
+                  <span className="flex flex-wrap items-center gap-1.5">
                     <span
                       className={cn(
                         'status-pill',
@@ -365,12 +593,36 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                       <i />
                       {ev ? `${ev.evidenceState} (${ev.method})` : 'Not recorded'}
                     </span>
+                    <button
+                      type="button"
+                      title="Show QR Pass Card"
+                      onClick={() => setQrCardStudentId(student.id)}
+                      className="rounded-md border border-[#d6e4dc] bg-white px-1.5 py-0.5 text-[9px] font-semibold text-[#176f5f] hover:bg-[#e8f3ee]"
+                    >
+                      Card
+                    </button>
+                    {canRecordBusAttendance && !ev && (
+                      <button
+                        type="button"
+                        onClick={() => processStudentQrScan(student, true)}
+                        className="rounded-md bg-[#176f5f] px-2 py-0.5 text-[9px] font-semibold text-white hover:bg-[#124c42]"
+                      >
+                        Scan
+                      </button>
+                    )}
                   </span>
                   <time>{ev?.timestamp ?? '—'}</time>
                 </div>
               )
             })}
             {visibleRoster.length === 0 && <div className="roster-empty">No students match your search.</div>}
+
+            <StudentQrCardDialog
+              studentId={qrCardStudentId}
+              open={Boolean(qrCardStudentId)}
+              onOpenChange={(o) => !o && setQrCardStudentId(null)}
+              onOpenStudentEvidence={onOpenStudent}
+            />
           </CardContent>
         </Card>
       </div>
@@ -406,9 +658,11 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
               </div>
               <Progress value={tripRoster.length ? (recordedForStage / tripRoster.length) * 100 : 0} />
             </div>
-            <Button className="primary-action trip-toggle" onClick={handleTripToggle}>
-              {activeTrip?.status === 'In Progress' ? 'Complete trip' : 'Start trip'}
-            </Button>
+            {canToggleTrip && (
+              <Button className="primary-action trip-toggle" onClick={handleTripToggle}>
+                {activeTrip?.status === 'In Progress' ? 'Complete trip' : 'Start trip'}
+              </Button>
+            )}
             <p className="checklist-foot">
               Expired legal documents, safety defects or expired driver licences automatically block trip start.
             </p>
@@ -505,8 +759,12 @@ export function ClassRegister({
     staffMembers,
     classRegisters,
     classCorrections,
+    canCreateModule,
+    canEditModule,
+    canDeleteModule,
     createClassRegister,
     updateClassRegisterMeta,
+    deleteClassRegister,
     addStudentToClassRegister,
     markClassStudent,
     markAllClassPresent,
@@ -516,6 +774,10 @@ export function ClassRegister({
     resolveClassCorrection,
     notifyAbsentClassGuardians,
   } = useSchoolOps()
+
+  const canCreateRegister = canCreateModule('Class registers')
+  const canEditRegister = canEditModule('Class registers')
+  const canDeleteRegister = canDeleteModule('Class registers')
 
   const [selectedSessionId, setSelectedSessionId] = useState(classRegisters[0]?.id ?? 'reg-4a')
   const [filter, setFilter] = useState<'All students' | 'Unmarked' | 'Absent'>('All students')
@@ -533,6 +795,7 @@ export function ClassRegister({
   const [correctionOpen, setCorrectionOpen] = useState(false)
   const [reopenOpen, setReopenOpen] = useState(false)
   const [notifyOpen, setNotifyOpen] = useState(false)
+  const [deleteRegOpen, setDeleteRegOpen] = useState(false)
 
   // New register form state
   const [newClassName, setNewClassName] = useState('Standard 6A')
@@ -769,10 +1032,12 @@ export function ClassRegister({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openEditSession} disabled={!activeSession}>
-              <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit session
-            </Button>
-            {unassignedStudents.length > 0 && !submitted && (
+            {canEditRegister && (
+              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openEditSession} disabled={!activeSession}>
+                <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit session
+              </Button>
+            )}
+            {canEditRegister && unassignedStudents.length > 0 && !submitted && (
               <Button
                 variant="outline"
                 size="sm"
@@ -785,21 +1050,33 @@ export function ClassRegister({
                 <UserPlus className="mr-1.5 h-3.5 w-3.5" /> Add existing student
               </Button>
             )}
-            {onAddStudent && (
+            {canCreateModule('Students') && onAddStudent && (
               <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={onAddStudent}>
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Register new student
               </Button>
             )}
-            <Button
-              size="sm"
-              className="primary-action h-8 text-[10px]"
-              onClick={() => {
-                setNewSelectedStudentIds(students.slice(0, 5).map((s) => s.id))
-                setCreateOpen(true)
-              }}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> New class register
-            </Button>
+            {canCreateRegister && (
+              <Button
+                size="sm"
+                className="primary-action h-8 text-[10px]"
+                onClick={() => {
+                  setNewSelectedStudentIds(students.slice(0, 5).map((s) => s.id))
+                  setCreateOpen(true)
+                }}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> New class register
+              </Button>
+            )}
+            {canDeleteRegister && activeSession && classRegisters.length > 1 && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]"
+                onClick={() => setDeleteRegOpen(true)}
+              >
+                <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete session
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -859,14 +1136,16 @@ export function ClassRegister({
                       <RotateCcw data-icon="inline-start" />Reopen
                     </Button>
                   )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={submitted || !activeSession || sessionStudents.length === 0}
-                    onClick={() => activeSession && markAllClassPresent(activeSession.id)}
-                  >
-                    <Check data-icon="inline-start" />Mark all present
-                  </Button>
+                  {canEditRegister && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={submitted || !activeSession || sessionStudents.length === 0}
+                      onClick={() => activeSession && markAllClassPresent(activeSession.id)}
+                    >
+                      <Check data-icon="inline-start" />Mark all present
+                    </Button>
+                  )}
                 </div>
               </div>
               <div className="register-table-heading">
@@ -892,7 +1171,7 @@ export function ClassRegister({
                       {attendanceStates.map((status) => (
                         <button
                           key={status}
-                          disabled={submitted}
+                          disabled={submitted || !canEditRegister}
                           className={cn(
                             'attendance-option',
                             statuses[student.id] === status && 'option-selected',
@@ -920,18 +1199,20 @@ export function ClassRegister({
                   )}
                 </span>
                 {submitted ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setCorStudentId(sessionStudents[0]?.id ?? '')
-                      setCorStatus('Present')
-                      setCorReason('')
-                      setCorrectionOpen(true)
-                    }}
-                  >
-                    Request correction
-                  </Button>
-                ) : (
+                  canEditRegister ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setCorStudentId(sessionStudents[0]?.id ?? '')
+                        setCorStatus('Present')
+                        setCorReason('')
+                        setCorrectionOpen(true)
+                      }}
+                    >
+                      Request correction
+                    </Button>
+                  ) : null
+                ) : canEditRegister ? (
                   <Button
                     className="primary-action"
                     disabled={!activeSession || sessionStudents.length === 0 || marked < sessionStudents.length}
@@ -943,7 +1224,7 @@ export function ClassRegister({
                   >
                     <Check data-icon="inline-start" />Submit register
                   </Button>
-                )}
+                ) : null}
               </div>
             </CardContent>
           </Card>
@@ -1308,6 +1589,35 @@ export function ClassRegister({
           <DialogFooter>
             <Button variant="outline" onClick={() => setNotifyOpen(false)}>Cancel</Button>
             <Button className="primary-action" onClick={handleNotifyGuardians}>Send {absentStudents.length} alert(s)</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Class Register Confirmation */}
+      <Dialog open={deleteRegOpen} onOpenChange={setDeleteRegOpen}>
+        <DialogContent className="action-dialog">
+          <DialogHeader>
+            <DialogTitle>Delete {activeSession?.className} ({activeSession?.sessionLabel})?</DialogTitle>
+            <DialogDescription>
+              This removes the selected class register session and its pending correction requests from the ledger.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteRegOpen(false)}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!activeSession) return
+                const label = `${activeSession.className} · ${activeSession.sessionLabel}`
+                const remaining = classRegisters.filter((r) => r.id !== activeSession.id)
+                deleteClassRegister(activeSession.id)
+                setSelectedSessionId(remaining[0]?.id ?? '')
+                setDeleteRegOpen(false)
+                toast.success(`Deleted ${label}.`)
+              }}
+            >
+              Delete session
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
