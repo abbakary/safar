@@ -42,6 +42,7 @@ import { GoogleMapsProvider } from '@/components/school-ops/google-maps-provider
 import { LiveTrackingPage } from '@/components/school-ops/live-tracking-page'
 import { AuthPortal } from '@/components/school-ops/auth-portal'
 import { LandingPage } from '@/components/school-ops/landing-page'
+import { SuperAdminPortal } from '@/components/school-ops/super-admin-portal'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -156,7 +157,7 @@ export function SchoolDashboard({ mapsApiKey }: { mapsApiKey?: string }) {
 }
 
 function SchoolSaasRouter() {
-  const { hydrated, viewMode, activeSchool, currentUser } = useSaasAuth()
+  const { hydrated, viewMode, activeSchool, currentUser, activeMode } = useSaasAuth()
 
   if (!hydrated) {
     return (
@@ -170,7 +171,15 @@ function SchoolSaasRouter() {
     return <LandingPage />
   }
 
-  if (viewMode === 'auth' || !activeSchool) {
+  if (viewMode === 'auth' || (!activeSchool && activeMode !== 'super-admin')) {
+    return <AuthPortal />
+  }
+
+  if (activeMode === 'super-admin' && currentUser?.isSuperAdmin) {
+    return <SuperAdminPortal />
+  }
+
+  if (!activeSchool) {
     return <AuthPortal />
   }
 
@@ -185,7 +194,10 @@ function SchoolDashboardInner() {
   const {
     activeSchool,
     tenants,
+    userSchools,
     currentUser,
+    isSuperAdminSession,
+    enterSuperAdminConsole,
     switchSchool,
     createAdditionalSchool,
     logout,
@@ -1368,23 +1380,23 @@ function SchoolDashboardInner() {
                   if (target) toast.success(`Switched workspace to ${target.name}.`)
                 }}
               >
-                <SelectTrigger className="h-11 w-full rounded-xl border-[#dce6e0] bg-[#f8fbf9] px-2.5 text-left text-[13px]">
+                <SelectTrigger className="h-11 w-full rounded-xl border-white/75 bg-white/80 px-2.5 text-left text-[13px] backdrop-blur-xs hover:bg-white/95">
                   <div className="flex items-center gap-2.5 truncate">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#176f5f] font-display text-[12.5px] font-bold text-white">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#4b2b82] font-display text-[12.5px] font-bold text-white">
                       {getInitials(schoolName)}
                     </span>
                     <div className="min-w-0 flex-1 leading-tight">
-                      <div className="truncate font-semibold text-[#19332e]">{schoolName}</div>
-                      <div className="truncate text-[11.5px] text-[#6a7c74]">
+                      <div className="truncate font-semibold text-[#24183d]">{schoolName}</div>
+                      <div className="truncate text-[11.5px] text-[#5b4d78]">
                         {schoolCity} · {activeSchool?.plan ?? 'Growth'}
                       </div>
                     </div>
                   </div>
                 </SelectTrigger>
                 <SelectContent>
-                  {tenants.map((t) => (
+                  {userSchools.map((t) => (
                     <SelectItem key={t.id} value={t.id}>
-                      {t.name} ({t.code})
+                      {t.name} ({t.code}){t.status && t.status !== 'Active' ? ` · ${t.status}` : ''}
                     </SelectItem>
                   ))}
                   <SelectItem value="__new_school__">+ Register another school…</SelectItem>
@@ -1394,10 +1406,10 @@ function SchoolDashboardInner() {
 
             {/* Campus Filter */}
             <Select value={activeBranch} onValueChange={(v) => setActiveBranch(v ?? 'All campuses')}>
-              <SelectTrigger className="h-9 w-full rounded-lg border-[#e6ece8] bg-white px-2.5 text-left text-[13px]">
+              <SelectTrigger className="h-9 w-full rounded-lg border-white/75 bg-white/78 px-2.5 text-left text-[13px] backdrop-blur-xs hover:bg-white/95">
                 <div className="flex items-center gap-2 truncate">
-                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[#176f5f]" />
-                  <span className="truncate font-medium text-[#314840]">
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[#4b2b82]" />
+                  <span className="truncate font-medium text-[#2c1f49]">
                     {activeBranch === 'All campuses' ? `${schoolCampuses.length} campuses · All` : activeBranch}
                   </span>
                 </div>
@@ -1444,8 +1456,8 @@ function SchoolDashboardInner() {
           </nav>
 
           <div className="sidebar-bottom">
-            <div className="mb-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] p-2.5">
-              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#76857f]">
+            <div className="mb-2 rounded-xl border border-white/75 bg-white/72 p-2.5 backdrop-blur-xs">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#544473]">
                 Active role preview
               </label>
               <Select
@@ -1459,7 +1471,7 @@ function SchoolDashboardInner() {
                   toast.info(`Switched view permissions to ${next}.`)
                 }}
               >
-                <SelectTrigger className="h-8 bg-white text-[12px]" aria-label="Switch active role">
+                <SelectTrigger className="h-8 border-white/80 bg-white/90 text-[12px] text-[#24183d]" aria-label="Switch active role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1470,7 +1482,7 @@ function SchoolDashboardInner() {
               </Select>
               {activeRole === 'Parent' && (
                 <Select value={activeParentId} onValueChange={(v) => v && setActiveParentId(v)}>
-                  <SelectTrigger className="mt-1.5 h-7 bg-white text-[11.5px]" aria-label="Choose parent account">
+                  <SelectTrigger className="mt-1.5 h-7 border-white/80 bg-white/90 text-[11.5px] text-[#24183d]" aria-label="Choose parent account">
                     <SelectValue>
                       {(val: string | null) => {
                         const g = guardians.find((item) => item.id === val)
@@ -1494,6 +1506,18 @@ function SchoolDashboardInner() {
               )}
             </div>
 
+            {isSuperAdminSession && (
+              <button
+                type="button"
+                className="nav-item bottom-link"
+                onClick={() => {
+                  enterSuperAdminConsole()
+                  setMobileNav(false)
+                }}
+              >
+                <ShieldCheck className="nav-icon" />Platform Console
+              </button>
+            )}
             {activeRole !== 'Parent' && (
               <button
                 className={cn('nav-item bottom-link', effectivePage === 'Access control' && 'nav-active')}
@@ -1556,25 +1580,25 @@ function SchoolDashboardInner() {
         <main className={cn('main-area', effectivePage === 'Live tracking' && 'flex h-dvh flex-col overflow-hidden')}>
           <header className={cn('topbar', effectivePage === 'Live tracking' && 'shrink-0 h-[46px]! px-4! lg:px-6!')}>
             <div className="topbar-left">
-              <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
+              <Button variant="ghost" size="icon" className="mobile-menu shrink-0" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
                 <Menu />
               </Button>
               <div className="breadcrumb">
                 <button
                   type="button"
                   onClick={goToLanding}
-                  className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-medium text-[#64756d] hover:text-[#124c42] hover:underline"
+                  className="shrink-0 whitespace-nowrap cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-medium text-[#64756d] hover:text-[#124c42] hover:underline"
                 >
                   Go Drop
                 </button>
-                <ChevronRight />
-                <span className="hidden sm:inline">{schoolName}</span>
-                <ChevronRight className="hidden sm:inline" />
-                <strong>{effectivePage}</strong>
+                <ChevronRight className="shrink-0" />
+                <span className="hidden max-w-[160px] truncate lg:inline xl:max-w-[240px]" title={schoolName}>{schoolName}</span>
+                <ChevronRight className="hidden shrink-0 lg:inline" />
+                <strong className="shrink-0 whitespace-nowrap">{effectivePage}</strong>
               </div>
             </div>
             <div className="topbar-actions">
-              <Badge variant="outline" className="hidden border-[#d7e5dd] bg-[#f4f8f5] text-[11.5px] text-[#176f5f] sm:inline-flex">
+              <Badge variant="outline" className="hidden shrink-0 whitespace-nowrap border-[#d7e5dd] bg-[#f4f8f5] text-[11.5px] text-[#176f5f] md:inline-flex">
                 Role: {activeRole}
               </Badge>
               <div className="live-indicator"><span /> School day live</div>
@@ -1585,9 +1609,9 @@ function SchoolDashboardInner() {
                     <Button
                       variant="outline"
                       size="icon"
-                      className="notification-button"
+                      className="notification-button shrink-0"
                       aria-label="Notifications"
-                      onClick={() => setShowAlerts(!showAlerts)}
+                      onClick={() => setShowAlerts((prev) => !prev)}
                     />
                   }
                 >
@@ -1602,17 +1626,45 @@ function SchoolDashboardInner() {
                       type="button"
                       onClick={() => setAddSchoolOpen(true)}
                       aria-label="Register new school"
-                      className="hidden h-8 items-center gap-1 rounded-lg border border-[#d7e5dd] bg-white px-2.5 text-[12px] font-semibold text-[#176f5f] hover:bg-[#f2f7f4] md:inline-flex cursor-pointer"
+                      className="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[#d7e5dd] bg-white px-3 text-[12px] font-semibold whitespace-nowrap text-[#176f5f] transition hover:bg-[#f2f7f4] md:inline-flex cursor-pointer"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Add school
+                      <Plus className="h-3.5 w-3.5 shrink-0" /> Add school
                     </button>
                   }
                 />
                 <TooltipContent>Register another school workspace</TooltipContent>
               </Tooltip>
-              <Avatar className="top-avatar"><AvatarFallback>{getInitials(actorName)}</AvatarFallback></Avatar>
+              {isSuperAdminSession && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={enterSuperAdminConsole}
+                  className="hidden h-8 shrink-0 whitespace-nowrap border-[#d8ccef] bg-[#f5effc] px-3 text-[12px] font-semibold text-[#45257a] hover:bg-[#ece1fa] sm:inline-flex"
+                >
+                  <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                  Platform Console
+                </Button>
+              )}
+              <Avatar className="top-avatar shrink-0"><AvatarFallback>{getInitials(actorName)}</AvatarFallback></Avatar>
             </div>
           </header>
+
+          {activeSchool?.status === 'Suspended' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e8c1ba] bg-[#fbf0ee] px-6 py-2 text-[12.5px] font-medium text-[#9b3d2d]">
+              <span>
+                Inspecting suspended tenant workspace ({activeSchool.name}). Standard school staff sign-ins are blocked until reactivated.
+              </span>
+              {isSuperAdminSession && (
+                <button
+                  type="button"
+                  onClick={enterSuperAdminConsole}
+                  className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[#9b3d2d] underline"
+                >
+                  Return to Platform Console
+                </button>
+              )}
+            </div>
+          )}
 
           <GreenNotificationPopover
             open={showAlerts}

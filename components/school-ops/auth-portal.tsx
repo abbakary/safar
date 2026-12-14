@@ -168,6 +168,24 @@ export function AuthPortal() {
                   </div>
                   <ArrowRight className="h-4 w-4 shrink-0 text-[#9be0c6]" aria-hidden="true" />
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = quickDemoLogin('superadmin@godrop.io')
+                    if (res.ok) toast.success('Opened Go Drop Super Admin Console.')
+                    else toast.error(res.error ?? 'Super Admin demo unavailable.')
+                  }}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-[#9be0c6]/40 bg-[#0d3b32] px-3.5 py-2.5 text-left transition-colors hover:bg-[#10473d]"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-[#9be0c6]">Go Drop Platform Operations</div>
+                    <div className="mt-0.5 text-[13px] text-white">
+                      Super Admin Console · All tenants &amp; quotas (superadmin@godrop.io)
+                    </div>
+                  </div>
+                  <ArrowRight className="h-4 w-4 shrink-0 text-[#9be0c6]" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>

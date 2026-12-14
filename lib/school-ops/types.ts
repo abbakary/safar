@@ -695,6 +695,8 @@ export interface ClassRegisterCorrection {
 
 export type SaasPlan = 'Starter' | 'Growth' | 'Multi-Campus Network'
 
+export type TenantStatus = 'Active' | 'Trial' | 'Suspended'
+
 export interface SchoolTenant {
   id: string
   code: string
@@ -702,12 +704,17 @@ export interface SchoolTenant {
   city: string
   country: string
   plan: SaasPlan
+  status?: TenantStatus
   campuses: string[]
   seedMode: 'sample' | 'clean'
   createdAt: string
   ownerUserId: string
   contactEmail: string
   contactPhone?: string
+  maxBuses?: number
+  maxStudents?: number
+  trialEndsAt?: string
+  notes?: string
 }
 
 export interface SaasUser {
@@ -716,6 +723,7 @@ export interface SaasUser {
   email: string
   password: string
   role: UserRole
+  isSuperAdmin?: boolean
   schoolIds: string[]
   createdAt: string
 }
@@ -724,4 +732,44 @@ export interface SaasSession {
   userId: string
   activeSchoolId: string
   signedInAt: string
+  activeMode?: 'app' | 'super-admin'
 }
+
+export type PlatformAuditAction =
+  | 'TENANT_PROVISIONED'
+  | 'TENANT_UPDATED'
+  | 'TENANT_STATUS_CHANGED'
+  | 'TENANT_PLAN_CHANGED'
+  | 'TENANT_CAMPUSES_UPDATED'
+  | 'TENANT_WORKSPACE_RESET'
+  | 'TENANT_ENTERED'
+  | 'TENANT_DELETED'
+  | 'USER_CREATED'
+  | 'USER_UPDATED'
+  | 'USER_REMOVED'
+
+export interface PlatformAuditEvent {
+  id: string
+  timestamp: string
+  actorName: string
+  actorEmail: string
+  action: PlatformAuditAction
+  targetId: string
+  targetLabel: string
+  details: string
+}
+
+export interface TenantOperationalMetrics {
+  schoolId: string
+  vehicleCount: number
+  activeTripsCount: number
+  studentCount: number
+  driverCount: number
+  staffCount: number
+  routeCount: number
+  gpsConnectedCount: number
+  restrictedBusesCount: number
+  openRepairsCount: number
+  storageSource: 'persisted' | 'seed'
+}
+

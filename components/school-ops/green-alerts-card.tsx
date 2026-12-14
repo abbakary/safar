@@ -495,41 +495,62 @@ export function GreenNotificationPopover({
     <MotionConfig reducedMotion="user">
       <AnimatePresence>
         {open && (
-          <motion.div
-            initial={{ opacity: 0, y: -10, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -8, scale: 0.96 }}
-            transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
-            className="fixed top-[56px] right-4 z-40 w-[min(390px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[#1d7a64]/50 text-white shadow-[0_22px_48px_-14px_rgba(9,50,40,0.62)] sm:right-14"
-            style={{
-              background:
-                'linear-gradient(145deg, #0b3a2f 0%, #135a4a 55%, #176f5f 100%)',
-            }}
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-white/14 px-4 py-3">
-              <div className="flex items-center gap-2">
-                <span className="grid h-7 w-7 place-items-center rounded-lg border border-white/20 bg-white/12 text-[#a7f3d0]">
-                  <Bell className="h-3.5 w-3.5" />
-                </span>
-                <div>
-                  <div className="text-[14px] font-bold leading-tight text-white">
-                    Alerts &amp; notifications
-                  </div>
-                  <div className="font-mono text-[11.5px] text-[#a7dfc9] tabular-nums">
-                    {alerts.length} alerts · {unackCount} unread
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={onClose}
+              aria-hidden="true"
+              className="fixed inset-0 z-39 bg-black/10 backdrop-blur-[1px]"
+            />
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: EASE_OUT_EXPO }}
+              className="fixed top-[62px] right-4 z-40 w-[min(400px,calc(100vw-24px))] overflow-hidden rounded-2xl border border-[#34d399]/35 text-white shadow-[0_22px_48px_-14px_rgba(9,50,40,0.68)] sm:right-8"
+              style={{
+                background:
+                  'linear-gradient(145deg, #0b3a2f 0%, #135a4a 55%, #176f5f 100%)',
+              }}
+            >
+              <motion.div
+                aria-hidden="true"
+                initial={{ x: '-110%', opacity: 0 }}
+                animate={{ x: ['-110%', '135%'], opacity: [0, 0.2, 0] }}
+                transition={{ duration: 4.8, repeat: Infinity, repeatDelay: 4, ease: 'easeInOut' }}
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12"
+                style={{
+                  background:
+                    'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(167,243,208,0.18) 50%, rgba(255,255,255,0) 100%)',
+                }}
+              />
+              {/* Header */}
+              <div className="relative z-10 flex items-center justify-between gap-2 border-b border-white/14 px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <span className="grid h-7.5 w-7.5 place-items-center rounded-lg border border-white/20 bg-white/12 text-[#a7f3d0]">
+                    <Bell className="h-4 w-4" />
+                  </span>
+                  <div>
+                    <div className="text-[14px] font-bold leading-tight text-white">
+                      Alerts &amp; notifications
+                    </div>
+                    <div className="font-mono text-[11.5px] text-[#a7dfc9] tabular-nums">
+                      {alerts.length} alerts · {unackCount} unread
+                    </div>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close notifications panel"
+                  className="grid h-7 w-7 place-items-center rounded-lg text-[#bde9d8] transition hover:bg-white/12 hover:text-white cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close notifications panel"
-                className="grid h-7 w-7 place-items-center rounded-lg text-[#bde9d8] transition hover:bg-white/12 hover:text-white cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
 
             {/* Switcher Tabs */}
             <div className="flex items-center gap-1 border-b border-white/10 bg-[#082c23]/40 px-3 py-1.5">
@@ -702,7 +723,8 @@ export function GreenNotificationPopover({
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
-          </motion.div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
     </MotionConfig>
