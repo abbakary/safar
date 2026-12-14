@@ -127,9 +127,9 @@ export function GuardianAccountsPanel() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Card className="records-card">
           <CardContent className="p-3.5">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Parent accounts</span>
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Parent accounts</span>
             <div className="mt-1 text-[20px] font-bold text-[#19332e]">{guardians.length}</div>
-            <span className="text-[9px] text-[#176f5f]">
+            <span className="text-[11.5px] text-[#176f5f]">
               {guardians.filter((g) => g.accountStatus === 'Active').length} Active ·{' '}
               {guardians.filter((g) => g.accountStatus === 'Invitation Sent' || g.accountStatus === 'Pending').length} Pending
             </span>
@@ -137,23 +137,23 @@ export function GuardianAccountsPanel() {
         </Card>
         <Card className="records-card">
           <CardContent className="p-3.5">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Guardian-student links</span>
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Guardian-student links</span>
             <div className="mt-1 text-[20px] font-bold text-[#19332e]">{guardianLinks.length}</div>
-            <span className="text-[9px] text-[#76857f]">Multi-guardian &amp; multi-child linked</span>
+            <span className="text-[11.5px] text-[#76857f]">Multi-guardian &amp; multi-child linked</span>
           </CardContent>
         </Card>
         <Card className="records-card">
           <CardContent className="p-3.5">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Authorized pickup contacts</span>
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Authorized pickup contacts</span>
             <div className="mt-1 text-[20px] font-bold text-[#19332e]">{pickupAuthorizations.length}</div>
-            <span className="text-[9px] text-[#76857f]">{pickupHandovers.length} verified handovers logged</span>
+            <span className="text-[11.5px] text-[#76857f]">{pickupHandovers.length} verified handovers logged</span>
           </CardContent>
         </Card>
         <Card className="records-card">
           <CardContent className="p-3.5">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Pending parent requests</span>
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Pending parent requests</span>
             <div className="mt-1 text-[20px] font-bold text-[#a85e3d]">{pendingApprovalsCount}</div>
-            <span className="text-[9px] text-[#76857f]">Require school office approval</span>
+            <span className="text-[11.5px] text-[#76857f]">Require school office approval</span>
           </CardContent>
         </Card>
       </div>
@@ -162,8 +162,8 @@ export function GuardianAccountsPanel() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="records-card lg:col-span-5">
           <CardHeader className="pb-2">
-            <CardTitle className="text-[12px]">Parent &amp; guardian accounts ({guardians.length})</CardTitle>
-            <p className="text-[10px] text-[#76857f]">One unique account automatically links multiple siblings.</p>
+            <CardTitle className="text-[14px]">Parent &amp; guardian accounts ({guardians.length})</CardTitle>
+            <p className="text-[12px] text-[#76857f]">One unique account automatically links multiple siblings.</p>
           </CardHeader>
           <CardContent className="space-y-1.5">
             {guardians.map((g) => {
@@ -181,11 +181,11 @@ export function GuardianAccountsPanel() {
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <strong className="truncate text-[11px] text-[#19332e]">{g.fullName}</strong>
-                      <Badge variant="outline" className="font-mono text-[8px]">{g.accountCode}</Badge>
+                      <strong className="truncate text-[14.5px] text-[#19332e]">{g.fullName}</strong>
+                      <Badge variant="outline" className="font-mono text-[11px]">{g.accountCode}</Badge>
                     </div>
-                    <div className="truncate text-[9px] text-[#52645e]">{g.phone} · {g.email}</div>
-                    <div className="truncate text-[8px] text-[#76857f]">
+                    <div className="truncate text-[11.5px] text-[#52645e]">{g.phone} · {g.email}</div>
+                    <div className="truncate text-[13px] text-[#76857f]">
                       Children: {linkedNames.length > 0 ? linkedNames.join(', ') : 'None linked'}
                     </div>
                   </div>
@@ -206,13 +206,13 @@ export function GuardianAccountsPanel() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="outline" className="font-mono text-[9px]">{selectedGuardian.accountCode}</Badge>
+                      <Badge variant="outline" className="font-mono text-[11.5px]">{selectedGuardian.accountCode}</Badge>
                       <span className={cn('status-pill', statusPillClass(selectedGuardian.accountStatus))}>
                         <i />{selectedGuardian.accountStatus}
                       </span>
                     </div>
                     <CardTitle className="mt-1 text-[15px]">{selectedGuardian.fullName}</CardTitle>
-                    <p className="text-[10px] text-[#76857f]">
+                    <p className="text-[12px] text-[#76857f]">
                       {selectedGuardian.phone} · {selectedGuardian.email} · Language: {selectedGuardian.preferredLanguage}
                     </p>
                   </div>
@@ -222,7 +222,7 @@ export function GuardianAccountsPanel() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-[9px]"
+                      className="h-7 text-[11.5px]"
                       onClick={() => {
                         const inv = sendParentInvitation(
                           selectedGuardian.id,
@@ -239,7 +239,7 @@ export function GuardianAccountsPanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-[9px] text-[#a85e3d]"
+                        className="h-7 text-[11.5px] text-[#a85e3d]"
                         onClick={() => {
                           updateGuardianStatus(selectedGuardian.id, 'Suspended')
                           toast.warning(`${selectedGuardian.fullName} account suspended.`)
@@ -251,7 +251,7 @@ export function GuardianAccountsPanel() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 text-[9px] text-[#176f5f]"
+                        className="h-7 text-[11.5px] text-[#176f5f]"
                         onClick={() => {
                           updateGuardianStatus(selectedGuardian.id, 'Active')
                           toast.success(`${selectedGuardian.fullName} activated.`)
@@ -263,7 +263,7 @@ export function GuardianAccountsPanel() {
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-7 text-[9px] text-[#bd5c4d]"
+                      className="h-7 text-[11.5px] text-[#bd5c4d]"
                       onClick={() => {
                         updateGuardianStatus(selectedGuardian.id, 'Revoked')
                         toast.error(`${selectedGuardian.fullName} access revoked.`)
@@ -279,25 +279,25 @@ export function GuardianAccountsPanel() {
               <CardContent className="space-y-4">
                 {/* Invitation tokens */}
                 <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3">
-                  <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#6c7b73]">
+                  <div className="mb-2 flex items-center justify-between text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                     <span>Activation Invitations &amp; OTP Verification (Zero plain-text passwords)</span>
                   </div>
                   {selectedInvs.length === 0 ? (
-                    <p className="text-[10px] text-[#76857f]">No invitation issued yet — click &ldquo;Send OTP activation invite&rdquo; above.</p>
+                    <p className="text-[12px] text-[#76857f]">No invitation issued yet — click &ldquo;Send OTP activation invite&rdquo; above.</p>
                   ) : (
                     <div className="space-y-1.5">
                       {selectedInvs.map((inv) => (
-                        <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-[10px]">
+                        <div key={inv.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-[12px]">
                           <div>
                             <strong className="font-mono text-[#19332e]">{inv.token}</strong> · via {inv.channel} · Sent {inv.sentAt}
-                            <div className="text-[9px] text-[#76857f]">Expires {inv.expiresAt} · Single-use OTP: <span className="font-mono font-semibold text-[#176f5f]">{inv.otpCode}</span></div>
+                            <div className="text-[11.5px] text-[#76857f]">Expires {inv.expiresAt} · Single-use OTP: <span className="font-mono font-semibold text-[#176f5f]">{inv.otpCode}</span></div>
                           </div>
                           <div className="flex items-center gap-2">
                             <span className={cn('status-pill', statusPillClass(inv.status))}><i />{inv.status}</span>
                             {inv.status !== 'Active' && (
                               <Button
                                 size="sm"
-                                className="h-7 bg-[#176f5f] text-[9px] text-white"
+                                className="h-7 bg-[#176f5f] text-[11.5px] text-white"
                                 onClick={() => handleOpenOtpSimulator(inv)}
                               >
                                 <KeyRound className="mr-1 h-3 w-3" /> Test OTP Activate
@@ -312,7 +312,7 @@ export function GuardianAccountsPanel() {
 
                 {/* Linked Students & Granular Permissions */}
                 <div className="space-y-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6c7b73]">
+                  <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                     Linked Students &amp; Per-Child Permissions ({selectedLinks.length})
                   </div>
                   {selectedLinks.map((link) => {
@@ -322,8 +322,8 @@ export function GuardianAccountsPanel() {
                       <div key={link.id} className="rounded-xl border border-[#e6ece8] bg-white p-3">
                         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#eff3f0] pb-2">
                           <div>
-                            <strong className="text-[11px] text-[#19332e]">{stu.fullName}</strong>
-                            <span className="ml-2 text-[9px] text-[#76857f]">
+                            <strong className="text-[14.5px] text-[#19332e]">{stu.fullName}</strong>
+                            <span className="ml-2 text-[11.5px] text-[#76857f]">
                               {stu.admissionNumber} · {stu.className} · Relationship: <strong>{link.relationship}</strong>
                             </span>
                           </div>
@@ -336,7 +336,7 @@ export function GuardianAccountsPanel() {
                               toast.success(`Updated ${selectedGuardian.fullName} access tier for ${stu.fullName}.`)
                             }}
                           >
-                            <SelectTrigger className="h-7 w-[165px] text-[9px]"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="h-7 w-[165px] text-[11.5px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                               <SelectItem value="Full parent access">Full parent access</SelectItem>
                               <SelectItem value="Limited guardian">Limited guardian</SelectItem>
@@ -348,7 +348,7 @@ export function GuardianAccountsPanel() {
 
                         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                           {PERM_FIELDS.map((p) => (
-                            <label key={p.key} className="flex cursor-pointer items-center justify-between rounded-lg bg-[#f8faf8] px-2.5 py-1.5 text-[9px] text-[#31584e]">
+                            <label key={p.key} className="flex cursor-pointer items-center justify-between rounded-lg bg-[#f8faf8] px-2.5 py-1.5 text-[11.5px] text-[#31584e]">
                               <span>{p.label}</span>
                               <Switch
                                 checked={link.permissions[p.key]}
@@ -378,8 +378,8 @@ export function GuardianAccountsPanel() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card className="records-card">
           <CardHeader className="pb-2">
-            <CardTitle className="text-[12px]">Pickup handover verification (separate from bus arrival)</CardTitle>
-            <p className="text-[10px] text-[#76857f]">
+            <CardTitle className="text-[14px]">Pickup handover verification (separate from bus arrival)</CardTitle>
+            <p className="text-[12px] text-[#76857f]">
               Record verified handover to an authorized family member via Pickup PIN or National ID check.
             </p>
           </CardHeader>
@@ -445,9 +445,9 @@ export function GuardianAccountsPanel() {
               {pickupHandovers.slice(0, 4).map((h) => {
                 const stu = students.find((s) => s.id === h.studentId)
                 return (
-                  <div key={h.id} className="rounded-lg border border-[#e6ece8] bg-[#f8faf8] px-3 py-2 text-[10px]">
+                  <div key={h.id} className="rounded-lg border border-[#e6ece8] bg-[#f8faf8] px-3 py-2 text-[12px]">
                     <strong className="text-[#19332e]">{stu?.fullName ?? h.studentId}</strong> handed to <strong>{h.collectedByName}</strong> ({h.relationship})
-                    <div className="text-[9px] text-[#76857f]">
+                    <div className="text-[11.5px] text-[#76857f]">
                       {h.date} {h.timestamp} EAT · {h.verificationMethod} · Staff: {h.verifiedByStaff}
                     </div>
                   </div>
@@ -459,27 +459,27 @@ export function GuardianAccountsPanel() {
 
         <Card className="records-card">
           <CardHeader className="pb-2">
-            <CardTitle className="text-[12px]">Authorized pickups &amp; parent change approvals</CardTitle>
-            <p className="text-[10px] text-[#76857f]">
+            <CardTitle className="text-[14px]">Authorized pickups &amp; parent change approvals</CardTitle>
+            <p className="text-[12px] text-[#76857f]">
               Approve parent-submitted route/pickup changes before they modify student transport assignments.
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
             {/* Issue new pickup authorization */}
             <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3">
-              <div className="mb-2 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+              <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                 Add Approved Pickup Contact for Selected Student
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <Input placeholder="Full name" value={newPickupPerson} onChange={(e) => setNewPickupPerson(e.target.value)} className="h-8 bg-white text-[10px]" />
-                <Input placeholder="Relationship (e.g. Aunt)" value={newPickupRel} onChange={(e) => setNewPickupRel(e.target.value)} className="h-8 bg-white text-[10px]" />
-                <Input placeholder="Mobile phone" value={newPickupPhone} onChange={(e) => setNewPickupPhone(e.target.value)} className="h-8 bg-white text-[10px]" />
-                <Input placeholder="NIDA / ID No." value={newPickupId} onChange={(e) => setNewPickupId(e.target.value)} className="h-8 bg-white text-[10px]" />
+                <Input placeholder="Full name" value={newPickupPerson} onChange={(e) => setNewPickupPerson(e.target.value)} className="h-8 bg-white text-[12px]" />
+                <Input placeholder="Relationship (e.g. Aunt)" value={newPickupRel} onChange={(e) => setNewPickupRel(e.target.value)} className="h-8 bg-white text-[12px]" />
+                <Input placeholder="Mobile phone" value={newPickupPhone} onChange={(e) => setNewPickupPhone(e.target.value)} className="h-8 bg-white text-[12px]" />
+                <Input placeholder="NIDA / ID No." value={newPickupId} onChange={(e) => setNewPickupId(e.target.value)} className="h-8 bg-white text-[12px]" />
               </div>
               <Button
                 size="sm"
                 variant="outline"
-                className="mt-2 h-7 bg-white text-[9px]"
+                className="mt-2 h-7 bg-white text-[11.5px]"
                 disabled={!canEditStudents || !validHandoverStudentId}
                 onClick={() => {
                   if (!newPickupPerson.trim() || !validHandoverStudentId) {
@@ -506,27 +506,27 @@ export function GuardianAccountsPanel() {
 
             {/* Parent change requests */}
             <div className="space-y-2">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+              <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                 Parent Change Requests ({parentChangeRequests.length})
               </div>
               {parentChangeRequests.map((req) => {
                 const stu = students.find((s) => s.id === req.studentId)
                 const g = guardians.find((x) => x.id === req.guardianId)
                 return (
-                  <div key={req.id} className="rounded-xl border border-[#e6ece8] bg-white p-3 text-[10px]">
+                  <div key={req.id} className="rounded-xl border border-[#e6ece8] bg-white p-3 text-[12px]">
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <strong className="text-[#19332e]">{req.type} · {stu?.fullName}</strong>
-                        <div className="text-[9px] text-[#52645e]">From {g?.fullName}: {req.summary}</div>
-                        <div className="text-[8px] text-[#8a9690]">{req.requestedDetails}</div>
+                        <div className="text-[11.5px] text-[#52645e]">From {g?.fullName}: {req.summary}</div>
+                        <div className="text-[11px] text-[#8a9690]">{req.requestedDetails}</div>
                       </div>
-                      <Badge variant="outline" className="shrink-0 text-[8px]">{req.status}</Badge>
+                      <Badge variant="outline" className="shrink-0 text-[11px]">{req.status}</Badge>
                     </div>
                     {canEditStudents && req.status === 'Pending School Approval' && (
                       <div className="mt-2 flex gap-2">
                         <Button
                           size="sm"
-                          className="h-6 bg-[#176f5f] px-2 text-[9px] text-white"
+                          className="h-7 bg-[#176f5f] px-2 text-[11.5px] text-white"
                           onClick={() => {
                             resolveParentChangeRequest(req.id, true)
                             toast.success('Parent request approved.')
@@ -537,7 +537,7 @@ export function GuardianAccountsPanel() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-6 px-2 text-[9px] text-[#bd5c4d]"
+                          className="h-7 px-2 text-[11.5px] text-[#bd5c4d]"
                           onClick={() => {
                             resolveParentChangeRequest(req.id, false)
                             toast.info('Parent request rejected.')
@@ -565,12 +565,12 @@ export function GuardianAccountsPanel() {
             </DialogDescription>
           </DialogHeader>
           {otpModalInv && (
-            <div className="space-y-3 text-[11px]">
+            <div className="space-y-3 text-[13px]">
               <div className="rounded-xl border border-[#d6e7dd] bg-[#f3f9f5] p-3 text-[#31584e]">
                 <div>Invitation Token: <strong className="font-mono">{otpModalInv.token}</strong></div>
                 <div>Sent to: <strong>{otpModalInv.recipientPhone}</strong> ({otpModalInv.channel})</div>
                 <div>Current Lifecycle Status: <strong>{otpModalInv.status}</strong></div>
-                <div className="mt-1 text-[9px] text-[#176f5f]">
+                <div className="mt-1 text-[11.5px] text-[#176f5f]">
                   Security guarantee: Admission numbers and passwords are never sent in plaintext messages.
                 </div>
               </div>

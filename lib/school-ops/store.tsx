@@ -40,6 +40,8 @@ import {
   initialParentChangeRequests,
   FULL_PARENT_PERMISSIONS,
 } from './seed-data'
+import { buildKilimanjaroOverrides, buildOwnerStaffMember } from './tenant-seeds'
+import type { SaasUser, SchoolTenant } from './types'
 import type {
   AttachmentEntityType,
   AuditLog,
@@ -244,6 +246,228 @@ const defaultState: SchoolOpsState = {
 
 const STORAGE_KEY = 'godrop_school_ops_v1'
 
+function buildInitialSchoolState(
+  school?: SchoolTenant | null,
+  currentUser?: SaasUser | null,
+): SchoolOpsState {
+  if (!school || school.id === 'sch-mwangaza') {
+    return {
+      ...defaultState,
+      activeRole: currentUser?.role ?? defaultState.activeRole,
+    }
+  }
+
+  const primaryCampus = school.campuses[0] ?? 'Main Campus'
+  const secondaryCampus = school.campuses[1] ?? primaryCampus
+  const ownerStaff = buildOwnerStaffMember(school, currentUser)
+
+  if (school.id === 'sch-kilimanjaro') {
+    const klm = buildKilimanjaroOverrides(school)
+    return {
+      ...defaultState,
+      activeRole: currentUser?.role ?? 'School director',
+      activeParentId: 'klm-par-001',
+      activeDriverId: 'klm-drv-001',
+      activeBranch: 'All campuses',
+      vehicles: klm.vehicles,
+      legalDocuments: [],
+      gpsDevices: klm.gpsDevices,
+      locationEvents: [],
+      speedEvents: [],
+      deviations: [],
+      expenses: [
+        {
+          id: 'klm-exp-001',
+          vehicleId: 'klm-veh-001',
+          date: TODAY_ISO,
+          category: 'Fuel',
+          amountTzs: 248000,
+          litres: 80,
+          pricePerLitre: 3100,
+          odometerKm: 31420,
+          description: 'Morning diesel fill · Njiro Shell Station',
+          reference: 'INV-KLM-104',
+          responsiblePerson: 'Kelvin Shao',
+          approvalStatus: 'Approved',
+        },
+        {
+          id: 'klm-exp-002',
+          vehicleId: 'klm-veh-002',
+          date: TODAY_ISO,
+          category: 'Maintenance',
+          amountTzs: 185000,
+          odometerKm: 44180,
+          description: 'Scheduled brake pad inspection & fluid top-up',
+          reference: 'JOB-KLM-22',
+          responsiblePerson: 'Kelvin Shao',
+          approvalStatus: 'Pending',
+        },
+      ],
+      assignments: [
+        { id: 'klm-asg-001', vehicleId: 'klm-veh-001', driverId: 'klm-drv-001', attendantName: 'Salma Juma', routeCode: 'K-01', startDate: '2026-01-15', active: true },
+        { id: 'klm-asg-002', vehicleId: 'klm-veh-002', driverId: 'klm-drv-002', attendantName: 'Beatrice Paul', routeCode: 'K-02', startDate: '2026-01-15', active: true },
+      ],
+      routes: klm.routes,
+      drivers: klm.drivers,
+      driverQualifications: [],
+      driverIncidents: [],
+      students: klm.students,
+      trips: klm.trips,
+      attendanceEvents: [],
+      corrections: [],
+      attachments: [],
+      notificationLogs: [],
+      auditLogs: [
+        {
+          id: 'klm-aud-001',
+          timestamp: `${TODAY_ISO} 06:15 EAT`,
+          actorName: currentUser?.fullName ?? 'Kelvin Shao',
+          actorRole: currentUser?.role ?? 'School director',
+          module: 'Workspace',
+          action: 'TENANT_INITIALIZED',
+          entityType: 'SCHOOL',
+          entityId: school.id,
+          details: `${school.name} multi-campus transport workspace ready (${primaryCampus}, ${secondaryCampus}).`,
+        },
+      ],
+      inspections: [],
+      repairs: [],
+      inventory: defaultState.inventory.slice(0, 3),
+      suppliers: defaultState.suppliers.slice(0, 2),
+      staffMembers: [ownerStaff, ...klm.staffMembers.filter((s) => s.email !== ownerStaff.email)],
+      classRegisters: [],
+      classCorrections: [],
+      guardians: klm.guardians,
+      guardianLinks: [
+        {
+          id: 'klm-glink-001',
+          guardianId: 'klm-par-001',
+          studentId: 'klm-stu-001',
+          relationship: 'Mother',
+          accessLevel: 'Full parent access',
+          isPrimaryContact: true,
+          emergencyContact: true,
+          approvalStatus: 'Approved',
+          permissions: FULL_PARENT_PERMISSIONS,
+          createdAt: '2026-01-15',
+        },
+        {
+          id: 'klm-glink-002',
+          guardianId: 'klm-par-002',
+          studentId: 'klm-stu-002',
+          relationship: 'Father',
+          accessLevel: 'Full parent access',
+          isPrimaryContact: true,
+          emergencyContact: true,
+          approvalStatus: 'Approved',
+          permissions: FULL_PARENT_PERMISSIONS,
+          createdAt: '2026-01-18',
+        },
+      ],
+      parentInvitations: [],
+      pickupAuthorizations: [],
+      pickupHandovers: [],
+      studentAssignments: [],
+      parentChangeRequests: [],
+    }
+  }
+
+  if (school.seedMode === 'clean') {
+    return {
+      ...defaultState,
+      activeRole: currentUser?.role ?? 'School director',
+      activeParentId: '',
+      activeDriverId: '',
+      activeBranch: 'All campuses',
+      vehicles: [],
+      legalDocuments: [],
+      gpsDevices: [],
+      locationEvents: [],
+      speedEvents: [],
+      deviations: [],
+      expenses: [],
+      assignments: [],
+      routes: [],
+      drivers: [],
+      driverQualifications: [],
+      driverIncidents: [],
+      students: [],
+      trips: [],
+      attendanceEvents: [],
+      corrections: [],
+      attachments: [],
+      notificationLogs: [],
+      auditLogs: [
+        {
+          id: `aud-init-${Date.now()}`,
+          timestamp: `${TODAY_ISO} 08:00 EAT`,
+          actorName: currentUser?.fullName ?? 'School Director',
+          actorRole: currentUser?.role ?? 'School director',
+          module: 'Workspace',
+          action: 'SCHOOL_WORKSPACE_CREATED',
+          entityType: 'SCHOOL',
+          entityId: school.id,
+          details: `Created clean SaaS workspace for ${school.name} (${school.campuses.join(', ')}).`,
+        },
+      ],
+      inspections: [],
+      repairs: [],
+      inventory: [],
+      suppliers: [],
+      staffMembers: [ownerStaff],
+      classRegisters: [],
+      classCorrections: [],
+      guardians: [],
+      guardianLinks: [],
+      parentInvitations: [],
+      pickupAuthorizations: [],
+      pickupHandovers: [],
+      studentAssignments: [],
+      parentChangeRequests: [],
+    }
+  }
+
+  // Sample template branded to the newly registered school & campuses
+  const mapBranch = (b: string) => (b === 'Masaki Annex' ? secondaryCampus : primaryCampus)
+  return {
+    ...defaultState,
+    activeRole: currentUser?.role ?? 'School director',
+    activeBranch: 'All campuses',
+    vehicles: defaultState.vehicles.map((v) => ({
+      ...v,
+      branch: mapBranch(v.branch),
+      ownerDetails: v.ownershipType === 'School-owned' ? `${school.name} Trust` : v.ownerDetails,
+    })),
+    routes: defaultState.routes.map((r) => ({
+      ...r,
+      branch: mapBranch(r.branch),
+      stops: r.stops.map((s) => (s.name === 'Mwangaza Academy' ? { ...s, name: school.name } : s)),
+    })),
+    drivers: defaultState.drivers.map((d) => ({ ...d, branch: mapBranch(d.branch) })),
+    students: defaultState.students.map((s) => ({ ...s, branch: mapBranch(s.branch) })),
+    staffMembers: [
+      ownerStaff,
+      ...defaultState.staffMembers
+        .filter((s) => s.email.toLowerCase() !== ownerStaff.email.toLowerCase())
+        .map((s) => ({ ...s, branch: mapBranch(s.branch) })),
+    ],
+    classRegisters: defaultState.classRegisters.map((c) => ({ ...c, branch: mapBranch(c.branch) })),
+    auditLogs: [
+      {
+        id: `aud-init-${Date.now()}`,
+        timestamp: `${TODAY_ISO} 08:00 EAT`,
+        actorName: currentUser?.fullName ?? 'School Director',
+        actorRole: currentUser?.role ?? 'School director',
+        module: 'Workspace',
+        action: 'SCHOOL_WORKSPACE_CREATED',
+        entityType: 'SCHOOL',
+        entityId: school.id,
+        details: `Provisioned ${school.name} with starter transport template across ${school.campuses.join(', ')}.`,
+      },
+    ],
+  }
+}
+
 export interface WizardGuardianInput {
   fullName: string
   relationship: GuardianRelationship
@@ -301,6 +525,11 @@ export interface BulkStudentImportRow {
 
 interface SchoolOpsContextValue extends SchoolOpsState {
   hydrated: boolean
+  schoolId: string
+  schoolName: string
+  schoolCampuses: string[]
+  schoolCity: string
+  actorName: string
   setActiveRole: (role: UserRole) => void
   setActiveParentId: (parentId: string) => void
   setActiveDriverId: (driverId: string) => void
@@ -475,43 +704,51 @@ function nowTime() {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
-export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<SchoolOpsState>(defaultState)
+export function SchoolOpsProvider({
+  children,
+  school,
+  currentUser,
+}: {
+  children: React.ReactNode
+  school?: SchoolTenant | null
+  currentUser?: SaasUser | null
+}) {
+  const schoolId = school?.id ?? 'sch-mwangaza'
+  const schoolName = school?.name ?? 'Mwangaza Academy'
+  const schoolCampuses = school?.campuses?.length ? school.campuses : ['Main Campus', 'Masaki Annex']
+  const schoolCity = school?.city ?? 'Dar es Salaam'
+  const actorDefaultName = currentUser?.fullName ?? 'Anna Mwakalinga'
+  const storageKey = school ? `godrop_school_ops_v2_${school.id}` : STORAGE_KEY
+
+  const [state, setState] = useState<SchoolOpsState>(() => buildInitialSchoolState(school, currentUser))
   const [hydrated, setHydrated] = useState(false)
 
   useEffect(() => {
+    setHydrated(false)
+    const fallbackState = buildInitialSchoolState(school, currentUser)
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
+      const raw = window.localStorage.getItem(storageKey)
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<SchoolOpsState>
-        setState((prev) => ({
-          ...prev,
+        setState({
+          ...fallbackState,
           ...parsed,
-          rolePermissions: parsed.rolePermissions ?? prev.rolePermissions,
-          staffMembers: parsed.staffMembers?.length ? parsed.staffMembers : prev.staffMembers,
-          suppliers: parsed.suppliers?.length ? parsed.suppliers : prev.suppliers,
-          classRegisters: parsed.classRegisters?.length ? parsed.classRegisters : prev.classRegisters,
-          classCorrections: parsed.classCorrections ?? prev.classCorrections,
-          guardians: parsed.guardians?.length ? parsed.guardians : prev.guardians,
-          guardianLinks: parsed.guardianLinks?.length ? parsed.guardianLinks : prev.guardianLinks,
-          parentInvitations: parsed.parentInvitations?.length ? parsed.parentInvitations : prev.parentInvitations,
-          pickupAuthorizations: parsed.pickupAuthorizations?.length ? parsed.pickupAuthorizations : prev.pickupAuthorizations,
-          pickupHandovers: parsed.pickupHandovers ?? prev.pickupHandovers,
-          studentAssignments: parsed.studentAssignments?.length ? parsed.studentAssignments : prev.studentAssignments,
-          parentChangeRequests: parsed.parentChangeRequests ?? prev.parentChangeRequests,
-        }))
+          rolePermissions: parsed.rolePermissions ?? fallbackState.rolePermissions,
+        })
+      } else {
+        setState(fallbackState)
       }
     } catch {
-      // ignore corrupted local storage
+      setState(fallbackState)
     } finally {
       setHydrated(true)
     }
-  }, [])
+  }, [storageKey])
 
   useEffect(() => {
     if (!hydrated) return
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      window.localStorage.setItem(storageKey, JSON.stringify(state))
     } catch {
       try {
         const compactState: SchoolOpsState = {
@@ -522,20 +759,20 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               : att,
           ),
         }
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(compactState))
+        window.localStorage.setItem(storageKey, JSON.stringify(compactState))
       } catch {
         try {
           const minimalAttachmentsState: SchoolOpsState = {
             ...state,
             attachments: state.attachments.map((att) => ({ ...att, dataUrl: undefined })),
           }
-          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(minimalAttachmentsState))
+          window.localStorage.setItem(storageKey, JSON.stringify(minimalAttachmentsState))
         } catch {
           // ignore storage quota errors
         }
       }
     }
-  }, [state, hydrated])
+  }, [state, hydrated, storageKey])
 
   const appendAudit = (
     prev: SchoolOpsState,
@@ -551,7 +788,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
       ? (prev.drivers.find((d) => d.id === prev.activeDriverId)?.fullName ?? 'Driver')
       : prev.activeRole === 'Parent'
         ? 'Parent Portal User'
-        : 'Anna Mwakalinga',
+        : actorDefaultName,
     actorRole: prev.activeRole,
     module,
     action,
@@ -952,13 +1189,18 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
     () => ({
       ...state,
       hydrated,
+      schoolId,
+      schoolName,
+      schoolCampuses,
+      schoolCity,
+      actorName: actorDefaultName,
       setActiveRole: (activeRole) => setState((prev) => ({ ...prev, activeRole })),
       setActiveParentId: (activeParentId) => setState((prev) => ({ ...prev, activeParentId })),
       setActiveDriverId: (activeDriverId) => setState((prev) => ({ ...prev, activeDriverId })),
       setActiveBranch: (activeBranch) => setState((prev) => ({ ...prev, activeBranch })),
       resetDemoData: () => {
-        window.localStorage.removeItem(STORAGE_KEY)
-        setState(defaultState)
+        window.localStorage.removeItem(storageKey)
+        setState(buildInitialSchoolState(school, currentUser))
       },
 
       getBusRequirements,
@@ -1678,7 +1920,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           const att = prev.attachments.find((a) => a.id === attachmentId)
           const attachments = prev.attachments.map((a) =>
             a.id === attachmentId
-              ? { ...a, verificationStatus: status, verifiedBy: 'Anna Mwakalinga', verifiedAt: TODAY_ISO, notes: notes ?? a.notes }
+              ? { ...a, verificationStatus: status, verifiedBy: actorDefaultName, verifiedAt: TODAY_ISO, notes: notes ?? a.notes }
               : a,
           )
           const audit = appendAudit(prev, 'Documents', 'ATTACHMENT_VERIFIED', att?.entityType ?? 'DOCUMENT', att?.entityId ?? attachmentId, `${att?.fileName} marked ${status}.`)
@@ -2197,7 +2439,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
           photoDataUrl: resolvedPhotoDataUrl,
           className: input.student.className,
           academicYear: input.student.academicYear || '2026',
-          branch: input.student.branch || 'Main Campus',
+          branch: input.student.branch || schoolCampuses[0] || 'Main Campus',
           requiresTransport: input.transport.requiresTransport,
           routeCode: input.transport.requiresTransport ? input.transport.routeCode : 'NO-BUS',
           assignedStop: input.transport.requiresTransport ? input.transport.pickupStop : 'Campus Drop-off Only',
@@ -2307,7 +2549,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
                     recipientName: `${guardian.fullName} (${guardian.accountCode})`,
                     recipientContact: guardian.phone || guardian.email,
                     eventTitle: 'Parent portal activation invite sent',
-                    message: `Welcome to Mwangaza Academy Go Drop. Tap your single-use activation link (${token}) and verify via mobile OTP to link ${studentRecord.fullName}.`,
+                    message: `Welcome to ${schoolName} Go Drop. Tap your single-use activation link (${token}) and verify via mobile OTP to link ${studentRecord.fullName}.`,
                     channel: inv.channel,
                     sentAt: nowEat(),
                     deliveryStatus: 'Delivered',
@@ -2377,7 +2619,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               effectiveStartDate: input.transport.transportStartDate || TODAY_ISO,
               active: true,
               updatedAt: TODAY_ISO,
-              updatedBy: 'Anna Mwakalinga',
+              updatedBy: actorDefaultName,
             }
             nextAssignments = [
               asg,
@@ -2504,7 +2746,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
               fullName: row.fullName.trim(),
               className: row.className.trim() || 'Standard 4A',
               academicYear: '2026',
-              branch: row.branch.trim() || 'Main Campus',
+              branch: row.branch.trim() || schoolCampuses[0] || 'Main Campus',
               requiresTransport: Boolean(row.routeCode),
               routeCode: row.routeCode || 'R-04',
               assignedStop: row.pickupStop || 'Mbezi Mwisho',
@@ -2858,7 +3100,7 @@ export function SchoolOpsProvider({ children }: { children: React.ReactNode }) {
         setState((prev) => {
           const req = prev.parentChangeRequests.find((r) => r.id === requestId)
           const parentChangeRequests = prev.parentChangeRequests.map((r) =>
-            r.id === requestId ? { ...r, status: (approve ? 'Approved' : 'Rejected') as ParentChangeRequest['status'], reviewedBy: 'Anna Mwakalinga' } : r,
+            r.id === requestId ? { ...r, status: (approve ? 'Approved' : 'Rejected') as ParentChangeRequest['status'], reviewedBy: actorDefaultName } : r,
           )
           const audit = appendAudit(prev, 'Students', approve ? 'PARENT_REQUEST_APPROVED' : 'PARENT_REQUEST_REJECTED', 'STUDENT', req?.studentId ?? requestId, `${req?.type ?? 'Request'} marked ${approve ? 'Approved' : 'Rejected'}.`)
           return { ...prev, parentChangeRequests, auditLogs: [audit, ...prev.auditLogs] }

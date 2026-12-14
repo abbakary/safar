@@ -94,6 +94,7 @@ export function StudentRegistrationWizard({
     routes,
     vehicles,
     activeBranch,
+    schoolCampuses,
     findExistingGuardian,
     getGuardiansForStudent,
     registerStudentWithOnboarding,
@@ -110,7 +111,7 @@ export function StudentRegistrationWizard({
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('')
   const [className, setClassName] = useState('Standard 4A')
   const [academicYear, setAcademicYear] = useState('2026')
-  const [branch, setBranch] = useState('Main Campus')
+  const [branch, setBranch] = useState(schoolCampuses[0] ?? 'Main Campus')
   const [status, setStatus] = useState<Student['status']>('Active')
 
   // Step 2
@@ -343,7 +344,7 @@ export function StudentRegistrationWizard({
                 Step {step} of 4 — Register once, link multiple guardians without duplicates, assign route/stops, and activate parent portal access.
               </DialogDescription>
             </div>
-            <Badge variant="outline" className="border-[#cbe0d5] bg-[#f2f8f5] text-[10px] text-[#176f5f]">
+            <Badge variant="outline" className="border-[#cbe0d5] bg-[#f2f8f5] text-[11.5px] text-[#176f5f]">
               Step {step} / 4
             </Badge>
           </div>
@@ -364,7 +365,7 @@ export function StudentRegistrationWizard({
                 if (item.num < step || validateStep(step)) setStep(item.num)
               }}
               className={cn(
-                'rounded-lg px-2 py-2 text-left text-[10px] font-semibold transition',
+                'rounded-lg px-2 py-2 text-left text-[12px] font-semibold transition',
                 step === item.num
                   ? 'bg-white text-[#176f5f] shadow-xs ring-1 ring-[#d3e5db]'
                   : item.num < step
@@ -413,11 +414,12 @@ export function StudentRegistrationWizard({
             </div>
             <div className="record-form-field">
               <label>School campus / branch</label>
-              <Select value={branch} onValueChange={(v) => setBranch(v ?? 'Main Campus')}>
+              <Select value={branch} onValueChange={(v) => setBranch(v ?? (schoolCampuses[0] ?? 'Main Campus'))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -442,7 +444,7 @@ export function StudentRegistrationWizard({
                     className="h-14 w-12 shrink-0 rounded-lg border border-[#cbe0d5] object-cover"
                   />
                 ) : (
-                  <div className="grid h-14 w-12 shrink-0 place-items-center rounded-lg border border-dashed border-[#c2d4ca] bg-white text-[10px] font-bold text-[#76857f]">
+                  <div className="grid h-14 w-12 shrink-0 place-items-center rounded-lg border border-dashed border-[#c2d4ca] bg-white text-[12px] font-bold text-[#76857f]">
                     ID
                   </div>
                 )}
@@ -464,8 +466,8 @@ export function StudentRegistrationWizard({
                     }}
                   />
                   {photoName && (
-                    <div className="flex items-center gap-2 text-[9px] text-[#176f5f]">
-                      <Badge variant="secondary" className="text-[9px]">{photoName}</Badge>
+                    <div className="flex items-center gap-2 text-[11.5px] text-[#176f5f]">
+                      <Badge variant="secondary" className="text-[11.5px]">{photoName}</Badge>
                       <button
                         type="button"
                         className="text-[#bd5c4d] hover:underline"
@@ -487,7 +489,7 @@ export function StudentRegistrationWizard({
         {/* STEP 2 */}
         {step === 2 && (
           <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] px-3.5 py-2.5 text-[10px] text-[#52645e]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] px-3.5 py-2.5 text-[12px] text-[#52645e]">
               <span>
                 Add Father, Mother, Legal Guardian, or Authorized Pickup contacts. Matching phone numbers or emails automatically link to existing Parent Portal accounts.
               </span>
@@ -495,7 +497,7 @@ export function StudentRegistrationWizard({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-7 bg-white text-[10px]"
+                className="h-7 bg-white text-[12px]"
                 onClick={() => setGuardians((prev) => [...prev, emptyGuardian(false)])}
               >
                 <Plus className="mr-1 h-3 w-3" /> Add guardian / contact
@@ -509,14 +511,14 @@ export function StudentRegistrationWizard({
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eff3f0] pb-2">
                     <div className="flex items-center gap-2">
                       <Users className="h-4 w-4 text-[#176f5f]" />
-                      <strong className="text-[11px] text-[#19332e]">
+                      <strong className="text-[14.5px] text-[#19332e]">
                         Contact #{idx + 1} · {g.relationship}
                       </strong>
                       {g.isPrimaryContact && (
-                        <Badge className="bg-[#e8f3ee] text-[9px] text-[#176f5f]">Primary contact</Badge>
+                        <Badge className="bg-[#e8f3ee] text-[11.5px] text-[#176f5f]">Primary contact</Badge>
                       )}
                       {matched && (
-                        <Badge variant="outline" className="border-[#b7d9c7] bg-[#f1f9f4] text-[9px] text-[#176f5f]">
+                        <Badge variant="outline" className="border-[#b7d9c7] bg-[#f1f9f4] text-[11.5px] text-[#176f5f]">
                           <UserCheck className="mr-1 h-3 w-3" /> Linked to existing {matched.accountCode} ({matched.fullName})
                         </Badge>
                       )}
@@ -526,7 +528,7 @@ export function StudentRegistrationWizard({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 text-[9px] text-[#bd5c4d]"
+                        className="h-7 text-[11.5px] text-[#bd5c4d]"
                         onClick={() => setGuardians((prev) => prev.filter((_, i) => i !== idx))}
                       >
                         <Trash2 className="mr-1 h-3 w-3" /> Remove
@@ -616,7 +618,7 @@ export function StudentRegistrationWizard({
                     </div>
                     <div className="record-form-field">
                       <label>Primary &amp; emergency flags</label>
-                      <div className="flex flex-wrap items-center gap-4 pt-1.5 text-[10px] text-[#31584e]">
+                      <div className="flex flex-wrap items-center gap-4 pt-1.5 text-[12px] text-[#31584e]">
                         <label className="flex cursor-pointer items-center gap-1.5 font-normal">
                           <Switch
                             checked={g.isPrimaryContact}
@@ -644,14 +646,14 @@ export function StudentRegistrationWizard({
 
                   {/* Granular 8-permission toggles */}
                   <div className="rounded-lg border border-[#edf2ee] bg-[#fafcfb] p-2.5">
-                    <div className="mb-2 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+                    <div className="mb-2 text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                       Guardian Portal &amp; Notification Permissions
                     </div>
                     <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                       {PERMISSION_LABELS.map((perm) => (
                         <label
                           key={perm.key}
-                          className="flex cursor-pointer items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-[10px] text-[#31584e]"
+                          className="flex cursor-pointer items-center justify-between gap-2 rounded-md bg-white px-2.5 py-1.5 text-[12px] text-[#31584e]"
                         >
                           <span>{perm.label}</span>
                           <Switch
@@ -675,8 +677,8 @@ export function StudentRegistrationWizard({
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-xl border border-[#e6ece8] bg-[#f7faf8] px-4 py-3">
               <div>
-                <strong className="text-[11px] text-[#19332e]">Requires school bus transport?</strong>
-                <p className="text-[9px] text-[#76857f]">
+                <strong className="text-[14.5px] text-[#19332e]">Requires school bus transport?</strong>
+                <p className="text-[11.5px] text-[#76857f]">
                   Turn off for day scholars dropped off directly by parents; live bus tracking is only enabled for active transport riders.
                 </p>
               </div>
@@ -763,7 +765,7 @@ export function StudentRegistrationWizard({
                           type="button"
                           onClick={() => toggleDay(d)}
                           className={cn(
-                            'rounded-lg border px-3 py-1.5 text-[10px] font-semibold transition',
+                            'rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition',
                             active
                               ? 'border-[#176f5f] bg-[#e8f3ee] text-[#176f5f]'
                               : 'border-[#e6ece8] bg-white text-[#76857f]',
@@ -784,7 +786,7 @@ export function StudentRegistrationWizard({
         {step === 4 && (
           <div className="space-y-3">
             <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                 <span className="flex items-center gap-1.5">
                   <QrCode className="h-3.5 w-3.5 text-[#176f5f]" /> Auto-Generated Reusable QR Pass Card Preview
                 </span>
@@ -799,11 +801,11 @@ export function StudentRegistrationWizard({
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[10px]">
-                <div className="mb-1.5 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+              <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[12px]">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                   <GraduationCap className="h-3.5 w-3.5 text-[#176f5f]" /> Student Summary
                 </div>
-                <strong className="block text-[13px] text-[#19332e]">{fullName || 'Unnamed Student'}</strong>
+                <strong className="block text-[14.5px] text-[#19332e]">{fullName || 'Unnamed Student'}</strong>
                 <div className="mt-1 space-y-0.5 text-[#52645e]">
                   <div>Admission No: <strong>{admissionNumber}</strong></div>
                   <div>Class &amp; Campus: <strong>{className} · {branch}</strong></div>
@@ -812,8 +814,8 @@ export function StudentRegistrationWizard({
                 </div>
               </div>
 
-              <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[10px]">
-                <div className="mb-1.5 flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#6c7b73]">
+              <div className="rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[12px]">
+                <div className="mb-1.5 flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">
                   <Bus className="h-3.5 w-3.5 text-[#176f5f]" /> Transport Assignment Summary
                 </div>
                 {requiresTransport ? (
@@ -831,7 +833,7 @@ export function StudentRegistrationWizard({
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#d6e7dd] bg-[#f3f9f5] p-3.5 text-[10px] text-[#31584e]">
+            <div className="rounded-xl border border-[#d6e7dd] bg-[#f3f9f5] p-3.5 text-[12px] text-[#31584e]">
               <div className="mb-1.5 flex items-center gap-1.5 font-bold text-[#176f5f]">
                 <ShieldCheck className="h-4 w-4" /> Automatic Parent Account Linking &amp; Secure Activation Preview
               </div>
@@ -842,14 +844,14 @@ export function StudentRegistrationWizard({
                     <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2">
                       <div>
                         <strong>{g.fullName || 'Contact'}</strong> ({g.relationship}) · {g.phone}
-                        <span className="ml-2 text-[9px] text-[#76857f]">{g.accessLevel}</span>
+                        <span className="ml-2 text-[11.5px] text-[#76857f]">{g.accessLevel}</span>
                       </div>
                       {existing ? (
-                        <Badge className="bg-[#e8f3ee] text-[9px] text-[#176f5f]">
+                        <Badge className="bg-[#e8f3ee] text-[11.5px] text-[#176f5f]">
                           Links to existing {existing.accountCode}
                         </Badge>
                       ) : (
-                        <Badge variant="outline" className="border-[#cbe0d5] text-[9px] text-[#176f5f]">
+                        <Badge variant="outline" className="border-[#cbe0d5] text-[11.5px] text-[#176f5f]">
                           Creates Pending account + sends single-use OTP link (no plaintext password)
                         </Badge>
                       )}
@@ -958,14 +960,14 @@ export function BulkStudentImportDialog({
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] px-3 py-2 text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] px-3 py-2 text-[12px]">
             <span className="flex items-center gap-1.5 text-[#52645e]">
               <FileSpreadsheet className="h-4 w-4 text-[#176f5f]" /> Upload a `.csv` file or edit the preview batch below:
             </span>
             <Input
               type="file"
               accept=".csv,.txt"
-              className="h-8 w-[220px] bg-white text-[10px]"
+              className="h-8 w-[220px] bg-white text-[12px]"
               onChange={(e) => {
                 const file = e.target.files?.[0]
                 if (!file) return
@@ -978,15 +980,15 @@ export function BulkStudentImportDialog({
             value={csvText}
             onChange={(e) => setCsvText(e.target.value)}
             rows={5}
-            className="w-full rounded-xl border border-[#dce4df] bg-white p-3 font-mono text-[10px] text-[#19332e]"
+            className="w-full rounded-xl border border-[#dce4df] bg-white p-3 font-mono text-[12px] text-[#19332e]"
           />
 
           <div className="rounded-xl border border-[#e6ece8] bg-white p-3">
-            <div className="mb-2 flex items-center justify-between text-[10px] font-semibold text-[#19332e]">
+            <div className="mb-2 flex items-center justify-between text-[12px] font-semibold text-[#19332e]">
               <span>Ready to import: {parsedRows.length} student(s)</span>
               <span className="text-[#176f5f]"><CheckCircle2 className="mr-1 inline h-3.5 w-3.5" /> Auto guardian deduplication enabled</span>
             </div>
-            <div className="space-y-1 text-[10px]">
+            <div className="space-y-1 text-[12px]">
               {parsedRows.map((row, idx) => (
                 <div key={idx} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#eff3f0] px-2.5 py-1.5">
                   <div>

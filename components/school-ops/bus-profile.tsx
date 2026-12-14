@@ -25,6 +25,11 @@ import {
   type UploadedFilePayload,
 } from '@/components/school-ops/document-preview'
 import { SupplierPicker } from '@/components/school-ops/supplier-picker'
+import {
+  VehicleMediaConfigFields,
+  VehicleMediaSummaryCard,
+  type VehicleMediaDraft,
+} from '@/components/school-ops/vehicle-media-config'
 import { daysUntil, formatTzs, useSchoolOps } from '@/lib/school-ops/store'
 import type {
   BusOperationalStatus,
@@ -89,6 +94,8 @@ export function FleetModule({
     attachments,
     auditLogs,
     activeBranch,
+    schoolName,
+    schoolCampuses,
     getBusCompliance,
     getBusFinancials,
     getBusRequirements,
@@ -134,12 +141,18 @@ export function FleetModule({
   const [newCapacity, setNewCapacity] = useState('30')
   const [newType, setNewType] = useState<VehicleType>('School bus')
   const [newOwnership, setNewOwnership] = useState<OwnershipType>('School-owned')
-  const [newOwnerDetails, setNewOwnerDetails] = useState('Mwangaza Academy Trust')
+  const [newOwnerDetails, setNewOwnerDetails] = useState(`${schoolName} Trust`)
   const [newBudget, setNewBudget] = useState('2200000')
-  const [newBranch, setNewBranch] = useState('Main Campus')
+  const [newBranch, setNewBranch] = useState(schoolCampuses[0] ?? 'Main Campus')
   const [newOdometer, setNewOdometer] = useState('0')
   const [newSpeedLimit, setNewSpeedLimit] = useState('50')
   const [newAssignedRoute, setNewAssignedRoute] = useState('NONE')
+  const [newMedia, setNewMedia] = useState<VehicleMediaDraft>({
+    photoUrl: '',
+    markerImageUrl: '',
+    directionArrowUrl: '',
+    showDirectionArrow: true,
+  })
 
   // Edit / Delete bus state
   const [editBusTarget, setEditBusTarget] = useState<ReturnType<typeof useSchoolOps>['vehicles'][number] | null>(null)
@@ -155,10 +168,16 @@ export function FleetModule({
   const [editOwnership, setEditOwnership] = useState<OwnershipType>('School-owned')
   const [editOwnerDetails, setEditOwnerDetails] = useState('')
   const [editBudget, setEditBudget] = useState('2200000')
-  const [editBranch, setEditBranch] = useState('Main Campus')
+  const [editBranch, setEditBranch] = useState(schoolCampuses[0] ?? 'Main Campus')
   const [editOdometer, setEditOdometer] = useState('0')
   const [editSpeedLimit, setEditSpeedLimit] = useState('50')
   const [editAssignedRoute, setEditAssignedRoute] = useState('NONE')
+  const [editMedia, setEditMedia] = useState<VehicleMediaDraft>({
+    photoUrl: '',
+    markerImageUrl: '',
+    directionArrowUrl: '',
+    showDirectionArrow: true,
+  })
 
   const openEditBus = (bus: ReturnType<typeof useSchoolOps>['vehicles'][number]) => {
     setEditBusTarget(bus)
@@ -177,6 +196,12 @@ export function FleetModule({
     setEditOdometer(String(bus.odometerKm))
     setEditSpeedLimit(String(bus.speedLimitKmh))
     setEditAssignedRoute(bus.assignedRouteCode ?? 'NONE')
+    setEditMedia({
+      photoUrl: bus.photoUrl ?? '',
+      markerImageUrl: bus.markerImageUrl ?? '',
+      directionArrowUrl: bus.directionArrowUrl ?? '',
+      showDirectionArrow: bus.showDirectionArrow !== false,
+    })
   }
 
   const handleSaveEditBus = () => {
@@ -200,6 +225,10 @@ export function FleetModule({
       odometerKm: Number(editOdometer) || 0,
       speedLimitKmh: Number(editSpeedLimit) || editBusTarget.speedLimitKmh,
       assignedRouteCode: editAssignedRoute === 'NONE' ? null : editAssignedRoute,
+      photoUrl: editMedia.photoUrl.trim() || undefined,
+      markerImageUrl: editMedia.markerImageUrl.trim() || undefined,
+      directionArrowUrl: editMedia.directionArrowUrl.trim() || undefined,
+      showDirectionArrow: editMedia.showDirectionArrow,
     })
     toast.success(`Updated bus ${editPlate.trim().toUpperCase()}.`)
     setEditBusTarget(null)
@@ -254,6 +283,10 @@ export function FleetModule({
       assignedDriverId: null,
       criticalDefectOpen: false,
       speedLimitKmh: Number(newSpeedLimit) || 50,
+      photoUrl: newMedia.photoUrl.trim() || undefined,
+      markerImageUrl: newMedia.markerImageUrl.trim() || undefined,
+      directionArrowUrl: newMedia.directionArrowUrl.trim() || undefined,
+      showDirectionArrow: newMedia.showDirectionArrow,
     })
     setRegisterOpen(false)
     setNewPlate('')
@@ -261,6 +294,12 @@ export function FleetModule({
     setNewOdometer('0')
     setNewSpeedLimit('50')
     setNewAssignedRoute('NONE')
+    setNewMedia({
+      photoUrl: '',
+      markerImageUrl: '',
+      directionArrowUrl: '',
+      showDirectionArrow: true,
+    })
     toast.success(`Registered ${created.registrationNumber}. Opening bus profile…`)
     onSelectVehicle(created.id)
   }
@@ -337,10 +376,10 @@ export function FleetModule({
               placeholder="Search plate, fleet ID, route…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-8 w-[210px] text-[11px]"
+              className="h-8 w-[210px] text-[12.5px]"
             />
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'All')}>
-              <SelectTrigger className="h-8 w-[215px] text-[10px]" aria-label="Filter by operational status">
+              <SelectTrigger className="h-8 w-[215px] text-[12px]" aria-label="Filter by operational status">
                 <SelectValue>{(val: string | null) => (val === 'All' ? 'All operational statuses' : val ?? 'All operational statuses')}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -368,17 +407,21 @@ export function FleetModule({
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f3ee] text-[#176f5f]">
-                        <Bus className="h-5 w-5" />
+                      <div className="grid h-11 w-14 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#dce7e0] bg-[#e8f3ee] text-[#176f5f]">
+                        {bus.photoUrl ? (
+                          <img src={bus.photoUrl} alt={bus.registrationNumber} className="h-full w-full object-cover" />
+                        ) : (
+                          <Bus className="h-5 w-5" />
+                        )}
                       </div>
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           <h3 className="text-[14px] font-bold tracking-tight text-[#19332e]">{bus.registrationNumber}</h3>
-                          <span className="rounded-md bg-[#f0f4f1] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#52645e]">
+                          <span className="rounded-md bg-[#f0f4f1] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-[#52645e]">
                             {bus.fleetNumber}
                           </span>
                         </div>
-                        <p className="text-[10px] text-[#76857f]">
+                        <p className="text-[12px] text-[#76857f]">
                           {bus.make} {bus.model} ({bus.year}) · {bus.seatingCapacity} seats · {bus.ownershipType}
                         </p>
                       </div>
@@ -389,54 +432,54 @@ export function FleetModule({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[10px] sm:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[12px] sm:grid-cols-4">
                     <div>
-                      <span className="block text-[8px] font-semibold uppercase tracking-wide text-[#89958f]">Legal docs</span>
-                      <strong className={cn('text-[10px]', comp.expiredCount > 0 ? 'text-[#bd5c4d]' : comp.pendingCount > 0 || comp.missingCount > 0 ? 'text-[#a85e3d]' : 'text-[#176f5f]')}>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#89958f]">Legal docs</span>
+                      <strong className={cn('text-[14px]', comp.expiredCount > 0 ? 'text-[#bd5c4d]' : comp.pendingCount > 0 || comp.missingCount > 0 ? 'text-[#a85e3d]' : 'text-[#176f5f]')}>
                         {comp.verifiedValidCount}/{comp.requiredCount} verified
                       </strong>
                     </div>
                     <div>
-                      <span className="block text-[8px] font-semibold uppercase tracking-wide text-[#89958f]">GPS tracker</span>
-                      <strong className={cn('text-[10px]', gps?.connectivity === 'Connected' ? 'text-[#176f5f]' : 'text-[#a85e3d]')}>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#89958f]">GPS tracker</span>
+                      <strong className={cn('text-[14px]', gps?.connectivity === 'Connected' ? 'text-[#176f5f]' : 'text-[#a85e3d]')}>
                         {gps?.connectivity === 'Connected' ? `${gps.currentSpeedKmh} km/h · Live` : gps?.connectivity ?? 'Unavailable'}
                       </strong>
                     </div>
                     <div>
-                      <span className="block text-[8px] font-semibold uppercase tracking-wide text-[#89958f]">Driver &amp; route</span>
-                      <strong className="truncate block text-[10px] text-[#19332e]">
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#89958f]">Driver &amp; route</span>
+                      <strong className="truncate block text-[14px] text-[#19332e]">
                         {driver ? driver.fullName : 'Unassigned'} · {bus.assignedRouteCode ?? '—'}
                       </strong>
                     </div>
                     <div>
-                      <span className="block text-[8px] font-semibold uppercase tracking-wide text-[#89958f]">Month cost</span>
-                      <strong className="text-[10px] text-[#19332e]">{formatTzs(fin.monthTzs)}</strong>
+                      <span className="block text-[11px] font-semibold uppercase tracking-wide text-[#89958f]">Month cost</span>
+                      <strong className="text-[14px] text-[#19332e]">{formatTzs(fin.monthTzs)}</strong>
                     </div>
                   </div>
 
                   {comp.tripBlocked && (
-                    <div className="flex items-center gap-2 rounded-lg border border-[#efd7cf] bg-[#fdf4f1] px-2.5 py-1.5 text-[10px] text-[#9b4f3d]">
+                    <div className="flex items-center gap-2 rounded-lg border border-[#efd7cf] bg-[#fdf4f1] px-2.5 py-1.5 text-[12px] text-[#9b4f3d]">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">Trip dispatch blocked: {comp.blockReasons[0]}</span>
                     </div>
                   )}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[9px] text-[#89958f]">
+                    <span className="text-[11.5px] text-[#89958f]">
                       {bus.branch} · Speed limit {bus.speedLimitKmh} km/h
                     </span>
                     <div className="flex items-center gap-1.5">
                       {canEditFleet && (
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px]" onClick={() => openEditBus(bus)}>
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[12px]" onClick={() => openEditBus(bus)}>
                           <Edit3 className="mr-1 h-3 w-3" /> Edit
                         </Button>
                       )}
                       {canDeleteFleet && (
-                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteBusTarget(bus)}>
+                        <Button size="sm" variant="outline" className="h-7 px-2.5 text-[12px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteBusTarget(bus)}>
                           <Trash2 className="mr-1 h-3 w-3" /> Delete
                         </Button>
                       )}
-                      <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectVehicle(bus.id)}>
+                      <Button size="sm" className="primary-action h-7 px-3 text-[12px]" onClick={() => onSelectVehicle(bus.id)}>
                         Open Bus Profile
                       </Button>
                     </div>
@@ -514,11 +557,12 @@ export function FleetModule({
             </div>
             <div className="record-form-field">
               <label>Campus / branch</label>
-              <Select value={newBranch} onValueChange={(v) => setNewBranch(v ?? 'Main Campus')}>
+              <Select value={newBranch} onValueChange={(v) => setNewBranch(v ?? (schoolCampuses[0] ?? 'Main Campus'))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -554,6 +598,18 @@ export function FleetModule({
               <label>Owner / leasing company details</label>
               <Input value={newOwnerDetails} onChange={(e) => setNewOwnerDetails(e.target.value)} />
             </div>
+            <div className="record-form-field record-form-field-wide">
+              <VehicleMediaConfigFields
+                draft={newMedia}
+                onChange={setNewMedia}
+                previewVehicle={{
+                  id: 'new-bus',
+                  fleetNumber: newFleetNo || 'BUS-NEW',
+                  registrationNumber: newPlate || 'SB-001',
+                  speedLimitKmh: Number(newSpeedLimit) || 50,
+                }}
+              />
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRegisterOpen(false)}>Cancel</Button>
@@ -576,7 +632,7 @@ export function FleetModule({
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 py-2">
             <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#52645e]">Vehicle type</label>
+              <label className="mb-1 block text-[12px] font-semibold text-[#52645e]">Vehicle type</label>
               <Select value={checklistType} onValueChange={(v) => setChecklistType((v ?? 'School bus') as VehicleType)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -587,7 +643,7 @@ export function FleetModule({
               </Select>
             </div>
             <div>
-              <label className="mb-1 block text-[10px] font-semibold text-[#52645e]">Operating arrangement</label>
+              <label className="mb-1 block text-[12px] font-semibold text-[#52645e]">Operating arrangement</label>
               <Select value={checklistOwner} onValueChange={(v) => setChecklistOwner((v ?? 'School-owned') as OwnershipType)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -604,11 +660,11 @@ export function FleetModule({
               return (
                 <div key={req.id} className="flex items-center justify-between gap-3 rounded-lg border border-[#e6ece8] px-3 py-2.5">
                   <div>
-                    <div className="flex items-center gap-2 text-[11px] font-semibold text-[#19332e]">
+                    <div className="flex items-center gap-2 text-[13px] font-semibold text-[#19332e]">
                       {req.name}
-                      <Badge variant="secondary" className="text-[8px]">{req.category}</Badge>
+                      <Badge variant="secondary" className="text-[11px]">{req.category}</Badge>
                     </div>
-                    <div className="text-[9px] text-[#76857f]">
+                    <div className="text-[11.5px] text-[#76857f]">
                       Reminder lead time: {req.defaultLeadDays} days · {req.mandatory ? 'Mandatory for dispatch' : 'Optional'}
                     </div>
                   </div>
@@ -693,11 +749,12 @@ export function FleetModule({
             </div>
             <div className="record-form-field">
               <label>Campus / branch</label>
-              <Select value={editBranch} onValueChange={(v) => setEditBranch(v ?? 'Main Campus')}>
+              <Select value={editBranch} onValueChange={(v) => setEditBranch(v ?? (schoolCampuses[0] ?? 'Main Campus'))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -732,6 +789,18 @@ export function FleetModule({
             <div className="record-form-field record-form-field-wide">
               <label>Owner / leasing company details</label>
               <Input value={editOwnerDetails} onChange={(e) => setEditOwnerDetails(e.target.value)} />
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <VehicleMediaConfigFields
+                draft={editMedia}
+                onChange={setEditMedia}
+                previewVehicle={{
+                  id: editBusTarget?.id ?? 'edit-bus',
+                  fleetNumber: editFleetNo || 'BUS-001',
+                  registrationNumber: editPlate || 'SB-001',
+                  speedLimitKmh: Number(editSpeedLimit) || 50,
+                }}
+              />
             </div>
           </div>
           <DialogFooter>
@@ -798,6 +867,7 @@ function BusProfileView({
     attachments,
     auditLogs,
     suppliers,
+    schoolCampuses,
     getBusCompliance,
     getBusFinancials,
     getBusRequirements,
@@ -897,6 +967,12 @@ function BusProfileView({
   const [epOdometer, setEpOdometer] = useState(String(vehicle.odometerKm))
   const [epOwnerDetails, setEpOwnerDetails] = useState(vehicle.ownerDetails)
   const [epBranch, setEpBranch] = useState(vehicle.branch)
+  const [epMedia, setEpMedia] = useState<VehicleMediaDraft>({
+    photoUrl: vehicle.photoUrl ?? '',
+    markerImageUrl: vehicle.markerImageUrl ?? '',
+    directionArrowUrl: vehicle.directionArrowUrl ?? '',
+    showDirectionArrow: vehicle.showDirectionArrow !== false,
+  })
 
   const openProfileEdit = () => {
     setEpPlate(vehicle.registrationNumber)
@@ -910,6 +986,12 @@ function BusProfileView({
     setEpOdometer(String(vehicle.odometerKm))
     setEpOwnerDetails(vehicle.ownerDetails)
     setEpBranch(vehicle.branch)
+    setEpMedia({
+      photoUrl: vehicle.photoUrl ?? '',
+      markerImageUrl: vehicle.markerImageUrl ?? '',
+      directionArrowUrl: vehicle.directionArrowUrl ?? '',
+      showDirectionArrow: vehicle.showDirectionArrow !== false,
+    })
     setEditProfileOpen(true)
   }
 
@@ -930,6 +1012,10 @@ function BusProfileView({
       odometerKm: Number(epOdometer) || 0,
       ownerDetails: epOwnerDetails.trim() || vehicle.ownerDetails,
       branch: epBranch || vehicle.branch,
+      photoUrl: epMedia.photoUrl.trim() || undefined,
+      markerImageUrl: epMedia.markerImageUrl.trim() || undefined,
+      directionArrowUrl: epMedia.directionArrowUrl.trim() || undefined,
+      showDirectionArrow: epMedia.showDirectionArrow,
     })
     setEditProfileOpen(false)
     toast.success('Bus details updated.')
@@ -1120,7 +1206,7 @@ function BusProfileView({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack} className="h-8 px-2 text-[11px] text-[#52645e]">
+        <Button variant="ghost" size="sm" onClick={onBack} className="h-8 px-2 text-[12.5px] text-[#52645e]">
           <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
           Back to Fleet Directory
         </Button>
@@ -1134,7 +1220,7 @@ function BusProfileView({
               toast.success(`Bus status updated to ${val}.`)
             }}
           >
-            <SelectTrigger className="h-8 w-[240px] text-[10px]" aria-label="Change bus operational status">
+            <SelectTrigger className="h-8 w-[240px] text-[12px]" aria-label="Change bus operational status">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1144,12 +1230,12 @@ function BusProfileView({
             </SelectContent>
           </Select>
           {canEditFleet && (
-            <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openProfileEdit}>
+            <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={openProfileEdit}>
               <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit details
             </Button>
           )}
           {canDeleteFleet && (
-            <Button variant="outline" size="sm" className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
+            <Button variant="outline" size="sm" className="h-8 text-[12px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
               <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete bus
             </Button>
           )}
@@ -1161,12 +1247,16 @@ function BusProfileView({
         <CardContent className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f3ee] text-[#176f5f]">
-                <Bus className="h-6 w-6" />
+              <div className="grid h-14 w-18 shrink-0 place-items-center overflow-hidden rounded-xl border border-[#d6e4dc] bg-[#e8f3ee] text-[#176f5f]">
+                {vehicle.photoUrl ? (
+                  <img src={vehicle.photoUrl} alt={`${vehicle.registrationNumber} photo`} className="h-full w-full object-cover" />
+                ) : (
+                  <Bus className="h-6 w-6" />
+                )}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">BUS PROFILE</span>
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">BUS PROFILE</span>
                   <span className={cn('status-pill', `status-${busStatusTone(vehicle.status)}`)}>
                     <i />
                     {vehicle.status}
@@ -1175,10 +1265,10 @@ function BusProfileView({
                 <h1 className="mt-1 text-[22px] font-bold tracking-tight text-[#19332e]">
                   {vehicle.registrationNumber}
                 </h1>
-                <p className="text-[11px] text-[#52645e]">
+                <p className="text-[13px] text-[#52645e]">
                   Fleet ID: <strong>{vehicle.fleetNumber}</strong> · {vehicle.vehicleType} · {vehicle.ownershipType} · Capacity: <strong>{vehicle.seatingCapacity} students</strong>
                 </p>
-                <p className="mt-1 text-[10px] text-[#76857f]">
+                <p className="mt-1 text-[12px] text-[#76857f]">
                   Current driver:{' '}
                   {assignedDriver ? (
                     <button
@@ -1196,12 +1286,12 @@ function BusProfileView({
 
             <div className="flex flex-wrap gap-2">
               {canEditFleet && (
-                <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setAssignModalOpen(true)}>
+                <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setAssignModalOpen(true)}>
                   <Users className="mr-1.5 h-3.5 w-3.5" /> Assign driver / route
                 </Button>
               )}
               {canCreateTrip && (
-                <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setTripModalOpen(true)}>
+                <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setTripModalOpen(true)}>
                   <Plus className="mr-1.5 h-3.5 w-3.5" /> Schedule trip
                 </Button>
               )}
@@ -1209,11 +1299,11 @@ function BusProfileView({
           </div>
 
           {compliance.tripBlocked && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[11px] text-[#964231]">
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[13px] text-[#964231]">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <strong className="font-semibold">Dispatch policy alert — New trips blocked</strong>
-                <ul className="mt-0.5 list-disc pl-4 text-[10px]">
+                <ul className="mt-0.5 list-disc pl-4 text-[12px]">
                   {compliance.blockReasons.map((reason) => (
                     <li key={reason}>{reason}</li>
                   ))}
@@ -1225,44 +1315,44 @@ function BusProfileView({
           {/* 6 KPI Summary Tiles from Prompt Section 1E */}
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">GPS status</span>
+              <span className="text-[11.5px] text-[#76857f]">GPS status</span>
               <div className={cn('mt-1 text-[12px] font-semibold', gps?.connectivity === 'Connected' ? 'text-[#176f5f]' : 'text-[#a85e3d]')}>
                 {gps?.connectivity ?? 'Unavailable'}
               </div>
-              <span className="text-[8px] text-[#8a9690]">{gps?.lastUpdateAt ? 'Heartbeat OK' : 'No tracker'}</span>
+              <span className="text-[11px] text-[#8a9690]">{gps?.lastUpdateAt ? 'Heartbeat OK' : 'No tracker'}</span>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Current speed</span>
+              <span className="text-[11.5px] text-[#76857f]">Current speed</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">
                 {gps?.connectivity === 'Connected' ? `${gps.currentSpeedKmh} km/h` : 'Unavailable'}
               </div>
-              <span className="text-[8px] text-[#8a9690]">Limit {vehicle.speedLimitKmh} km/h</span>
+              <span className="text-[11px] text-[#8a9690]">Limit {vehicle.speedLimitKmh} km/h</span>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Legal documents</span>
+              <span className="text-[11.5px] text-[#76857f]">Legal documents</span>
               <div className={cn('mt-1 text-[12px] font-semibold', compliance.overallStatus === 'Compliant' ? 'text-[#176f5f]' : compliance.overallStatus.startsWith('Restricted') ? 'text-[#bd5c4d]' : 'text-[#a85e3d]')}>
                 {compliance.overallStatus}
               </div>
-              <span className="text-[8px] text-[#8a9690]">{compliance.verifiedValidCount}/{compliance.requiredCount} verified</span>
+              <span className="text-[11px] text-[#8a9690]">{compliance.verifiedValidCount}/{compliance.requiredCount} verified</span>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Maintenance</span>
+              <span className="text-[11.5px] text-[#76857f]">Maintenance</span>
               <div className={cn('mt-1 text-[12px] font-semibold', vehicle.criticalDefectOpen ? 'text-[#bd5c4d]' : 'text-[#176f5f]')}>
                 {vehicle.criticalDefectOpen ? 'Critical defect' : 'Up to date'}
               </div>
-              <span className="text-[8px] text-[#8a9690]">{busRepairs.length} repair records</span>
+              <span className="text-[11px] text-[#8a9690]">{busRepairs.length} repair records</span>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Monthly costs</span>
+              <span className="text-[11.5px] text-[#76857f]">Monthly costs</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">{formatTzs(financials.monthTzs)}</div>
-              <span className="text-[8px] text-[#8a9690]">{financials.budgetUtilizationPct}% of budget</span>
+              <span className="text-[11px] text-[#8a9690]">{financials.budgetUtilizationPct}% of budget</span>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Assigned route</span>
+              <span className="text-[11.5px] text-[#76857f]">Assigned route</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">
                 {assignedRoute ? `${assignedRoute.code} · ${assignedRoute.name}` : 'Unassigned'}
               </div>
-              <span className="text-[8px] text-[#8a9690]">{busStudents.length} assigned students</span>
+              <span className="text-[11px] text-[#8a9690]">{busStudents.length} assigned students</span>
             </div>
           </div>
         </CardContent>
@@ -1282,7 +1372,7 @@ function BusProfileView({
             ['students', `Students (${busStudents.length})`],
             ['history', 'History'],
           ].map(([val, label]) => (
-            <TabsTrigger key={val} value={val} className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">
+            <TabsTrigger key={val} value={val} className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">
               {label}
             </TabsTrigger>
           ))}
@@ -1292,24 +1382,24 @@ function BusProfileView({
         <TabsContent value="overview" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Vehicle identity &amp; ownership</CardTitle></CardHeader>
-              <CardContent className="grid grid-cols-2 gap-3 text-[11px]">
-                <div><span className="block text-[9px] text-[#76857f]">Registration</span><strong>{vehicle.registrationNumber}</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Fleet number</span><strong>{vehicle.fleetNumber}</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Make &amp; model</span><strong>{vehicle.make} {vehicle.model} ({vehicle.year})</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Colour &amp; seats</span><strong>{vehicle.colour} · {vehicle.seatingCapacity} seats</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Ownership</span><strong>{vehicle.ownershipType}</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Owner / company</span><strong>{vehicle.ownerDetails}</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Current odometer</span><strong>{vehicle.odometerKm.toLocaleString()} km</strong></div>
-                <div><span className="block text-[9px] text-[#76857f]">Campus / branch</span><strong>{vehicle.branch}</strong></div>
+              <CardHeader><CardTitle className="text-[14px]">Vehicle identity &amp; ownership</CardTitle></CardHeader>
+              <CardContent className="grid grid-cols-2 gap-3 text-[12.5px]">
+                <div><span className="block text-[11.5px] text-[#76857f]">Registration</span><strong>{vehicle.registrationNumber}</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Fleet number</span><strong>{vehicle.fleetNumber}</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Make &amp; model</span><strong>{vehicle.make} {vehicle.model} ({vehicle.year})</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Colour &amp; seats</span><strong>{vehicle.colour} · {vehicle.seatingCapacity} seats</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Ownership</span><strong>{vehicle.ownershipType}</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Owner / company</span><strong>{vehicle.ownerDetails}</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Current odometer</span><strong>{vehicle.odometerKm.toLocaleString()} km</strong></div>
+                <div><span className="block text-[11.5px] text-[#76857f]">Campus / branch</span><strong>{vehicle.branch}</strong></div>
               </CardContent>
             </Card>
 
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Budget &amp; compliance snapshot</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-[11px]">
+              <CardHeader><CardTitle className="text-[14px]">Budget &amp; compliance snapshot</CardTitle></CardHeader>
+              <CardContent className="space-y-3 text-[12.5px]">
                 <div>
-                  <div className="mb-1 flex justify-between text-[10px]">
+                  <div className="mb-1 flex justify-between text-[12px]">
                     <span className="text-[#76857f]">Monthly expenditure vs budget ({formatTzs(vehicle.monthlyBudgetTzs)})</span>
                     <strong>{formatTzs(financials.monthTzs)} ({financials.budgetUtilizationPct}%)</strong>
                   </div>
@@ -1317,17 +1407,28 @@ function BusProfileView({
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 pt-1">
                   <div className="rounded-lg bg-[#f7faf8] p-2.5">
-                    <span className="text-[9px] text-[#76857f]">Cost per km</span>
+                    <span className="text-[11.5px] text-[#76857f]">Cost per km</span>
                     <div className="font-semibold text-[#19332e]">{formatTzs(financials.costPerKmTzs)}</div>
                   </div>
                   <div className="rounded-lg bg-[#f7faf8] p-2.5">
-                    <span className="text-[9px] text-[#76857f]">Cost per trip</span>
+                    <span className="text-[11.5px] text-[#76857f]">Cost per trip</span>
                     <div className="font-semibold text-[#19332e]">{formatTzs(financials.costPerTripTzs)}</div>
                   </div>
                 </div>
               </CardContent>
             </Card>
           </div>
+
+          <Card className="records-card mt-4">
+            <CardContent className="p-4">
+              <VehicleMediaSummaryCard
+                key={`${vehicle.id}-${vehicle.photoUrl ?? ''}-${vehicle.markerImageUrl ?? ''}-${vehicle.directionArrowUrl ?? ''}-${vehicle.showDirectionArrow ?? true}`}
+                vehicle={vehicle}
+                canEdit={canEditFleet}
+                onSaveMedia={(updates) => updateVehicle(vehicle.id, updates)}
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* 2. Legal Documents */}
@@ -1339,7 +1440,7 @@ function BusProfileView({
                 <p>Uploading a file records evidence only — authorised staff must verify official documents before clearance.</p>
               </div>
               {canEditFleet && (
-                <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => openDocModalForReq(requirements[0]?.id ?? 'req-bima')}>
+                <Button size="sm" className="primary-action h-8 text-[12px]" onClick={() => openDocModalForReq(requirements[0]?.id ?? 'req-bima')}>
                   <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add / update document
                 </Button>
               )}
@@ -1353,12 +1454,12 @@ function BusProfileView({
                   <div key={req.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] bg-white p-3.5">
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <strong className="text-[12px] text-[#19332e]">{req.name}</strong>
-                        <Badge variant="secondary" className="text-[8px]">{req.category}</Badge>
-                        {req.mandatory && <Badge variant="outline" className="text-[8px]">Mandatory</Badge>}
+                        <strong className="text-[14px] text-[#19332e]">{req.name}</strong>
+                        <Badge variant="secondary" className="text-[11px]">{req.category}</Badge>
+                        {req.mandatory && <Badge variant="outline" className="text-[11px]">Mandatory</Badge>}
                       </div>
                       {doc ? (
-                        <div className="mt-1 text-[10px] text-[#52645e]">
+                        <div className="mt-1 text-[12px] text-[#52645e]">
                           Authority: <strong>{doc.issuingAuthority}</strong> · Ref: <strong className="font-mono">{doc.referenceNumber}</strong> · Issued {doc.issueDate} · Expires <strong>{doc.expiryDate}</strong>
                           {dLeft !== null && (
                             <span className={cn('ml-2 font-semibold', dLeft < 0 ? 'text-[#bd5c4d]' : dLeft <= 30 ? 'text-[#a85e3d]' : 'text-[#176f5f]')}>
@@ -1369,14 +1470,14 @@ function BusProfileView({
                             <button
                               type="button"
                               onClick={() => setPreviewDoc(att)}
-                              className="mt-1 inline-flex items-center gap-1 text-[9px] font-medium text-[#176f5f] hover:underline"
+                              className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-medium text-[#176f5f] hover:underline"
                             >
                               <Eye className="h-3 w-3" /> Attachment: {att.fileName} (v{att.version})
                             </button>
                           )}
                         </div>
                       ) : (
-                        <div className="mt-1 text-[10px] text-[#a85e3d]">
+                        <div className="mt-1 text-[12px] text-[#a85e3d]">
                           No legal record submitted yet. Upload evidence and record reference number.
                         </div>
                       )}
@@ -1393,7 +1494,7 @@ function BusProfileView({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 text-[9px]"
+                              className="h-7 text-[11.5px]"
                               onClick={() => setPreviewDoc(att)}
                             >
                               <Eye className="mr-1 h-3 w-3" /> Preview
@@ -1403,7 +1504,7 @@ function BusProfileView({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 text-[9px] text-[#176f5f]"
+                              className="h-7 text-[11.5px] text-[#176f5f]"
                               onClick={() => {
                                 verifyLegalDocument(doc.id, 'Verified')
                                 toast.success(`${doc.title} verified.`)
@@ -1416,7 +1517,7 @@ function BusProfileView({
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 text-[9px] text-[#bd5c4d]"
+                              className="h-7 text-[11.5px] text-[#bd5c4d]"
                               onClick={() => {
                                 verifyLegalDocument(doc.id, 'Rejected')
                                 toast.info(`${doc.title} rejected.`)
@@ -1430,7 +1531,7 @@ function BusProfileView({
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 text-[9px]"
+                          className="h-7 text-[11.5px]"
                           onClick={() => openDocModalForReq(req.id)}
                         >
                           Record document
@@ -1451,7 +1552,7 @@ function BusProfileView({
               <CardHeader className="records-header">
                 <div><CardTitle>Current assigned driver</CardTitle></div>
                 {canEditFleet && (
-                  <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setAssignModalOpen(true)}>Change assignment</Button>
+                  <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => setAssignModalOpen(true)}>Change assignment</Button>
                 )}
               </CardHeader>
               <CardContent>
@@ -1463,24 +1564,24 @@ function BusProfileView({
                         <>
                           <div className="flex items-center justify-between gap-2">
                             <div>
-                              <strong className="text-[13px] text-[#19332e]">{assignedDriver.fullName}</strong>
-                              <p className="text-[10px] text-[#76857f]">{assignedDriver.staffNumber} · {assignedDriver.phone}</p>
+                              <strong className="text-[14.5px] text-[#19332e]">{assignedDriver.fullName}</strong>
+                              <p className="text-[12px] text-[#76857f]">{assignedDriver.staffNumber} · {assignedDriver.phone}</p>
                             </div>
                             <span className={cn('status-pill', elig.eligible ? 'status-positive' : 'status-negative')}>
                               <i />Licence: {elig.licenceStatus}
                             </span>
                           </div>
                           {!elig.eligible && (
-                            <div className="rounded-lg border border-[#efd7cf] bg-[#fdf4f1] p-2.5 text-[10px] text-[#9b4f3d]">
+                            <div className="rounded-lg border border-[#efd7cf] bg-[#fdf4f1] p-2.5 text-[12px] text-[#9b4f3d]">
                               {elig.reasons.join('. ')}
                             </div>
                           )}
-                          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[10px]">
-                            <div><span className="block text-[8px] text-[#76857f]">Punctuality</span><strong>{assignedDriver.punctualityPct}%</strong></div>
-                            <div><span className="block text-[8px] text-[#76857f]">Safety score</span><strong>{assignedDriver.safetyScore}/100</strong></div>
-                            <div><span className="block text-[8px] text-[#76857f]">Trips / month</span><strong>{assignedDriver.tripsCompletedMonth}</strong></div>
+                          <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[12px]">
+                            <div><span className="block text-[13px] text-[#76857f]">Punctuality</span><strong>{assignedDriver.punctualityPct}%</strong></div>
+                            <div><span className="block text-[13px] text-[#76857f]">Safety score</span><strong>{assignedDriver.safetyScore}/100</strong></div>
+                            <div><span className="block text-[13px] text-[#76857f]">Trips / month</span><strong>{assignedDriver.tripsCompletedMonth}</strong></div>
                           </div>
-                          <Button size="sm" variant="outline" className="w-full text-[10px]" onClick={() => onOpenDriver(assignedDriver.id)}>
+                          <Button size="sm" variant="outline" className="w-full text-[12px]" onClick={() => onOpenDriver(assignedDriver.id)}>
                             Open Full Driver Profile
                           </Button>
                         </>
@@ -1488,25 +1589,25 @@ function BusProfileView({
                     })()}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-[#76857f]">No driver currently assigned to this bus.</p>
+                  <p className="text-[13px] text-[#76857f]">No driver currently assigned to this bus.</p>
                 )}
               </CardContent>
             </Card>
 
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Assignment history</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Assignment history</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {busAssignments.map((a) => {
                   const drv = drivers.find((d) => d.id === a.driverId)
                   return (
-                    <div key={a.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                    <div key={a.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                       <div>
                         <strong>{drv?.fullName ?? a.driverId}</strong>
-                        <span className="block text-[9px] text-[#76857f]">Route {a.routeCode} · Attendant {a.attendantName}</span>
+                        <span className="block text-[11.5px] text-[#76857f]">Route {a.routeCode} · Attendant {a.attendantName}</span>
                       </div>
                       <div className="text-right">
-                        <Badge variant={a.active ? 'secondary' : 'outline'} className="text-[8px]">{a.active ? 'Active' : 'Past'}</Badge>
-                        <span className="mt-0.5 block text-[8px] text-[#8a9690]">{a.startDate}{a.endDate ? ` – ${a.endDate}` : ' – Present'}</span>
+                        <Badge variant={a.active ? 'secondary' : 'outline'} className="text-[11px]">{a.active ? 'Active' : 'Past'}</Badge>
+                        <span className="mt-0.5 block text-[11px] text-[#8a9690]">{a.startDate}{a.endDate ? ` – ${a.endDate}` : ' – Present'}</span>
                       </div>
                     </div>
                   )
@@ -1522,9 +1623,9 @@ function BusProfileView({
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Speed threshold policy</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-[11px]">
-                <p className="text-[10px] text-[#76857f]">
+              <CardHeader><CardTitle className="text-[14px]">Speed threshold policy</CardTitle></CardHeader>
+              <CardContent className="space-y-3 text-[12.5px]">
+                <p className="text-[12px] text-[#76857f]">
                   Configure the permitted speed limit for {vehicle.registrationNumber}. Alerts trigger automatically when live GPS exceeds this threshold.
                 </p>
                 <div className="flex items-center gap-2">
@@ -1535,13 +1636,13 @@ function BusProfileView({
                     disabled={!canEditFleet}
                     value={speedInput}
                     onChange={(e) => setSpeedInput(e.target.value)}
-                    className="h-8 w-24 text-[11px]"
+                    className="h-8 w-24 text-[12.5px]"
                   />
-                  <span className="text-[10px] text-[#76857f]">km/h</span>
+                  <span className="text-[12px] text-[#76857f]">km/h</span>
                   {canEditFleet && (
                     <Button
                       size="sm"
-                      className="primary-action ml-auto h-8 text-[10px]"
+                      className="primary-action ml-auto h-8 text-[12px]"
                       onClick={() => {
                         const val = Number(speedInput)
                         if (val < 20 || val > 100) {
@@ -1556,7 +1657,7 @@ function BusProfileView({
                     </Button>
                   )}
                 </div>
-                <div className="rounded-lg bg-[#f7faf8] p-2.5 text-[10px]">
+                <div className="rounded-lg bg-[#f7faf8] p-2.5 text-[12px]">
                   <div>Tracker IMEI: <strong className="font-mono">{gps?.imei ?? 'None'}</strong></div>
                   <div>Provider: <strong>{gps?.provider ?? 'Not installed'}</strong></div>
                 </div>
@@ -1564,24 +1665,24 @@ function BusProfileView({
             </Card>
 
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Over-speeding events ({busSpeedEvents.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Over-speeding events ({busSpeedEvents.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {busSpeedEvents.length === 0 ? (
-                  <p className="text-[10px] text-[#76857f]">No overspeed events recorded.</p>
+                  <p className="text-[12px] text-[#76857f]">No overspeed events recorded.</p>
                 ) : (
                   busSpeedEvents.map((ev) => (
-                    <div key={ev.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[10px]">
+                    <div key={ev.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[12px]">
                       <div className="flex items-center justify-between">
                         <strong className="text-[#bd5c4d]">{ev.recordedSpeedKmh} km/h <span className="font-normal text-[#76857f]">(limit {ev.limitKmh})</span></strong>
-                        <span className="text-[8px] text-[#8a9690]">{ev.durationSec}s</span>
+                        <span className="text-[11px] text-[#8a9690]">{ev.durationSec}s</span>
                       </div>
-                      <div className="mt-0.5 text-[9px] text-[#52645e]">{ev.location}</div>
+                      <div className="mt-0.5 text-[11.5px] text-[#52645e]">{ev.location}</div>
                       <div className="mt-1 flex items-center justify-between">
-                        <span className="text-[8px] text-[#8a9690]">{ev.timestamp}</span>
+                        <span className="text-[11px] text-[#8a9690]">{ev.timestamp}</span>
                         {ev.acknowledged ? (
-                          <Badge variant="secondary" className="text-[8px]">Acknowledged</Badge>
+                          <Badge variant="secondary" className="text-[11px]">Acknowledged</Badge>
                         ) : canEditFleet ? (
-                          <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { acknowledgeSpeedEvent(ev.id); toast.success('Speed event acknowledged.') }}>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[12.5px]" onClick={() => { acknowledgeSpeedEvent(ev.id); toast.success('Speed event acknowledged.') }}>
                             Acknowledge
                           </Button>
                         ) : null}
@@ -1593,25 +1694,25 @@ function BusProfileView({
             </Card>
 
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Route deviations &amp; unplanned stops</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Route deviations &amp; unplanned stops</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {busDeviations.length === 0 ? (
-                  <p className="text-[10px] text-[#76857f]">No deviations or unplanned stops recorded.</p>
+                  <p className="text-[12px] text-[#76857f]">No deviations or unplanned stops recorded.</p>
                 ) : (
                   busDeviations.map((dev) => (
-                    <div key={dev.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[10px]">
+                    <div key={dev.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[12px]">
                       <div className="flex items-center justify-between">
                         <strong className="text-[#a85e3d]">{dev.type}</strong>
-                        <span className="text-[8px] text-[#8a9690]">{dev.durationMin} min</span>
+                        <span className="text-[11px] text-[#8a9690]">{dev.durationMin} min</span>
                       </div>
-                      <div className="mt-0.5 text-[9px] text-[#52645e]">{dev.location}</div>
-                      <div className="mt-0.5 text-[9px] text-[#76857f]">{dev.notes}</div>
+                      <div className="mt-0.5 text-[11.5px] text-[#52645e]">{dev.location}</div>
+                      <div className="mt-0.5 text-[11.5px] text-[#76857f]">{dev.notes}</div>
                       <div className="mt-1 flex items-center justify-between">
-                        <span className="text-[8px] text-[#8a9690]">{dev.timestamp}</span>
+                        <span className="text-[11px] text-[#8a9690]">{dev.timestamp}</span>
                         {dev.resolved ? (
-                          <Badge variant="secondary" className="text-[8px]">Resolved</Badge>
+                          <Badge variant="secondary" className="text-[11px]">Resolved</Badge>
                         ) : canEditFleet ? (
-                          <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { resolveDeviation(dev.id); toast.success('Deviation resolved.') }}>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[12.5px]" onClick={() => { resolveDeviation(dev.id); toast.success('Deviation resolved.') }}>
                             Mark resolved
                           </Button>
                         ) : null}
@@ -1628,25 +1729,25 @@ function BusProfileView({
         <TabsContent value="routes" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Assigned route corridor</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Assigned route corridor</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {assignedRoute ? (
                   <>
-                    <div className="mb-2 text-[11px] font-semibold text-[#19332e]">
+                    <div className="mb-2 text-[13px] font-semibold text-[#19332e]">
                       {assignedRoute.code} · {assignedRoute.name} ({assignedRoute.distanceKm} km)
                     </div>
                     {assignedRoute.stops.map((st) => (
-                      <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                      <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                         <div className="flex items-center gap-2">
-                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#e8f3ee] text-[9px] font-bold text-[#176f5f]">{st.order}</span>
+                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#e8f3ee] text-[11.5px] font-bold text-[#176f5f]">{st.order}</span>
                           <strong>{st.name}</strong>
                         </div>
-                        <span className="text-[9px] text-[#76857f]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
+                        <span className="text-[11.5px] text-[#76857f]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
                       </div>
                     ))}
                   </>
                 ) : (
-                  <p className="text-[11px] text-[#76857f]">No route assigned.</p>
+                  <p className="text-[13px] text-[#76857f]">No route assigned.</p>
                 )}
               </CardContent>
             </Card>
@@ -1655,15 +1756,15 @@ function BusProfileView({
               <CardHeader className="records-header">
                 <div><CardTitle>Trips on this bus ({busTrips.length})</CardTitle></div>
                 {canCreateTrip && (
-                  <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => setTripModalOpen(true)}>Schedule trip</Button>
+                  <Button size="sm" variant="outline" className="h-7 text-[12px]" onClick={() => setTripModalOpen(true)}>Schedule trip</Button>
                 )}
               </CardHeader>
               <CardContent className="space-y-2">
                 {busTrips.map((tr) => (
-                  <div key={tr.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2.5 text-[10px]">
+                  <div key={tr.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2.5 text-[12px]">
                     <div>
                       <strong className="text-[#19332e]">{tr.name}</strong>
-                      <span className="block text-[9px] text-[#76857f]">
+                      <span className="block text-[11.5px] text-[#76857f]">
                         {tr.date} · Planned {tr.scheduledDeparture} {tr.actualStart ? `· Started ${tr.actualStart}` : ''} {tr.actualArrival ? `· Arrived ${tr.actualArrival}` : ''}
                       </span>
                     </div>
@@ -1681,31 +1782,31 @@ function BusProfileView({
         <TabsContent value="maintenance" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Daily vehicle inspections ({busInspections.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Daily vehicle inspections ({busInspections.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {busInspections.map((ins) => (
-                  <div key={ins.id} className="rounded-lg border border-[#e6ece8] p-3 text-[10px]">
+                  <div key={ins.id} className="rounded-lg border border-[#e6ece8] p-3 text-[12px]">
                     <div className="flex items-center justify-between">
                       <strong>{ins.date} · {ins.time} · {ins.inspectorName}</strong>
                       <span className={cn('status-pill', ins.result === 'Good' ? 'status-positive' : 'status-negative')}>
                         <i />{ins.result} ({ins.passedItems}/{ins.totalItems})
                       </span>
                     </div>
-                    <div className="mt-1 text-[9px] text-[#76857f]">Odometer: {ins.odometerKm.toLocaleString()} km</div>
-                    {ins.defectNotes && <div className="mt-1 text-[10px] text-[#bd5c4d]">{ins.defectNotes}</div>}
+                    <div className="mt-1 text-[11.5px] text-[#76857f]">Odometer: {ins.odometerKm.toLocaleString()} km</div>
+                    {ins.defectNotes && <div className="mt-1 text-[12px] text-[#bd5c4d]">{ins.defectNotes}</div>}
                   </div>
                 ))}
               </CardContent>
             </Card>
 
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Repair &amp; workshop jobs ({busRepairs.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Repair &amp; workshop jobs ({busRepairs.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {busRepairs.length === 0 ? (
-                  <p className="text-[10px] text-[#76857f]">No repair jobs recorded.</p>
+                  <p className="text-[12px] text-[#76857f]">No repair jobs recorded.</p>
                 ) : (
                   busRepairs.map((rep) => (
-                    <div key={rep.id} className="rounded-lg border border-[#e6ece8] p-3 text-[10px]">
+                    <div key={rep.id} className="rounded-lg border border-[#e6ece8] p-3 text-[12px]">
                       <div className="flex items-center justify-between">
                         <strong className="font-mono">{rep.jobCode} · {rep.priority}</strong>
                         <span className={cn('status-pill', rep.status === 'Cleared' ? 'status-positive' : rep.status === 'Reported' ? 'status-negative' : 'status-warning')}>
@@ -1713,7 +1814,7 @@ function BusProfileView({
                         </span>
                       </div>
                       <div className="mt-1 font-medium text-[#19332e]">{rep.issue}</div>
-                      <div className="mt-0.5 text-[9px] text-[#76857f]">Workshop: {rep.workshop} · Est: {formatTzs(rep.estimatedCostTzs)}</div>
+                      <div className="mt-0.5 text-[11.5px] text-[#76857f]">Workshop: {rep.workshop} · Est: {formatTzs(rep.estimatedCostTzs)}</div>
                     </div>
                   ))
                 )}
@@ -1729,8 +1830,8 @@ function BusProfileView({
             <Card className="module-summary"><CardContent><span className="summary-label">This week</span><strong className="text-[17px]">{formatTzs(financials.weekTzs)}</strong></CardContent></Card>
             <Card className="module-summary"><CardContent><span className="summary-label">This month</span><strong className="text-[17px]">{formatTzs(financials.monthTzs)}</strong></CardContent></Card>
             <Card className="module-summary"><CardContent><span className="summary-label">This year</span><strong className="text-[17px]">{formatTzs(financials.yearTzs)}</strong></CardContent></Card>
-            <Card className="module-summary"><CardContent><span className="summary-label">Fuel efficiency</span><strong className="text-[17px]">{financials.kmPerLitre || '—'} km/L</strong><span className="text-[8px] text-[#76857f]">{formatTzs(financials.fuelCostPerKmTzs)}/km</span></CardContent></Card>
-            <Card className="module-summary"><CardContent><span className="summary-label">Cost / trip</span><strong className="text-[17px]">{formatTzs(financials.costPerTripTzs)}</strong><span className="text-[8px] text-[#76857f]">Maint: {formatTzs(financials.maintenanceTzs)}</span></CardContent></Card>
+            <Card className="module-summary"><CardContent><span className="summary-label">Fuel efficiency</span><strong className="text-[17px]">{financials.kmPerLitre || '—'} km/L</strong><span className="text-[12.5px] text-[#76857f]">{formatTzs(financials.fuelCostPerKmTzs)}/km</span></CardContent></Card>
+            <Card className="module-summary"><CardContent><span className="summary-label">Cost / trip</span><strong className="text-[17px]">{formatTzs(financials.costPerTripTzs)}</strong><span className="text-[12.5px] text-[#76857f]">Maint: {formatTzs(financials.maintenanceTzs)}</span></CardContent></Card>
           </div>
 
           <Card className="records-card">
@@ -1740,7 +1841,7 @@ function BusProfileView({
                 <p>Fuel, maintenance, spare parts, insurance, licensing, inspection and trip expenses with receipts.</p>
               </div>
               {canCreateExpense && (
-                <Button size="sm" className="primary-action h-8 text-[10px]" onClick={() => setExpModalOpen(true)}>
+                <Button size="sm" className="primary-action h-8 text-[12px]" onClick={() => setExpModalOpen(true)}>
                   <Plus className="mr-1.5 h-3.5 w-3.5" /> Record expense
                 </Button>
               )}
@@ -1749,35 +1850,35 @@ function BusProfileView({
               {busExpenses.map((exp) => {
                 const expAtt = exp.attachmentId ? attachments.find((a) => a.id === exp.attachmentId) : undefined
                 return (
-                <div key={exp.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] px-3.5 py-2.5 text-[10px]">
+                <div key={exp.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] px-3.5 py-2.5 text-[12px]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="text-[8px]">{exp.category}</Badge>
+                      <Badge variant="secondary" className="text-[11px]">{exp.category}</Badge>
                       <strong className="text-[#19332e]">{exp.description}</strong>
                     </div>
-                    <div className="mt-0.5 text-[9px] text-[#76857f]">
+                    <div className="mt-0.5 text-[11.5px] text-[#76857f]">
                       {exp.date} · Ref <span className="font-mono">{exp.reference}</span> · By {exp.responsiblePerson}
                       {exp.litres ? ` · ${exp.litres} L @ ${formatTzs(exp.pricePerLitre ?? 0)}/L` : ''}
                       {exp.odometerKm ? ` · Odo ${exp.odometerKm.toLocaleString()} km` : ''}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <strong className="text-[12px] text-[#19332e]">{formatTzs(exp.amountTzs)}</strong>
+                    <strong className="text-[14px] text-[#19332e]">{formatTzs(exp.amountTzs)}</strong>
                     <span className={cn('status-pill', exp.approvalStatus === 'Approved' ? 'status-positive' : exp.approvalStatus === 'Rejected' ? 'status-negative' : 'status-warning')}>
                       <i />{exp.approvalStatus}
                     </span>
                     {expAtt && (
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => setPreviewDoc(expAtt)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[12.5px]" onClick={() => setPreviewDoc(expAtt)}>
                         <Eye className="mr-1 h-3 w-3" /> Receipt
                       </Button>
                     )}
                     {canApproveFinance && exp.approvalStatus === 'Pending' && (
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[8px]" onClick={() => { updateExpenseApproval(exp.id, 'Approved'); toast.success('Expense approved.') }}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[12.5px]" onClick={() => { updateExpenseApproval(exp.id, 'Approved'); toast.success('Expense approved.') }}>
                         Approve
                       </Button>
                     )}
                     {canDeleteExpense && (
-                      <Button size="sm" variant="outline" className="h-6 px-2 text-[8px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteExpId(exp.id)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[12.5px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteExpId(exp.id)}>
                         <Trash2 className="h-3 w-3" />
                       </Button>
                     )}
@@ -1793,21 +1894,21 @@ function BusProfileView({
         <TabsContent value="students" className="mt-3">
           <Card className="records-card">
             <CardHeader>
-              <CardTitle className="text-[12px]">Students assigned to {vehicle.registrationNumber} ({busStudents.length})</CardTitle>
+              <CardTitle className="text-[14px]">Students assigned to {vehicle.registrationNumber} ({busStudents.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {busStudents.length === 0 ? (
-                <p className="text-[10px] text-[#76857f]">No students assigned to this bus.</p>
+                <p className="text-[12px] text-[#76857f]">No students assigned to this bus.</p>
               ) : (
                 busStudents.map((stu) => (
-                  <div key={stu.id} className="flex items-center justify-between rounded-xl border border-[#e6ece8] px-3.5 py-2.5 text-[10px]">
+                  <div key={stu.id} className="flex items-center justify-between rounded-xl border border-[#e6ece8] px-3.5 py-2.5 text-[12px]">
                     <div>
-                      <strong className="text-[11px] text-[#19332e]">{stu.fullName}</strong>
-                      <span className="block text-[9px] text-[#76857f]">
+                      <strong className="text-[14.5px] text-[#19332e]">{stu.fullName}</strong>
+                      <span className="block text-[11.5px] text-[#76857f]">
                         {stu.admissionNumber} · {stu.className} · Stop: <strong>{stu.assignedStop}</strong> · Guardian: {stu.guardianName} ({stu.guardianPhone})
                       </span>
                     </div>
-                    <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => onOpenStudent(stu.id)}>
+                    <Button size="sm" variant="outline" className="h-7 text-[11.5px]" onClick={() => onOpenStudent(stu.id)}>
                       View Transport Evidence
                     </Button>
                   </div>
@@ -1820,18 +1921,18 @@ function BusProfileView({
         {/* 9. History */}
         <TabsContent value="history" className="mt-3">
           <Card className="records-card">
-            <CardHeader><CardTitle className="text-[12px]">Bus audit &amp; activity trail ({busAudit.length})</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-[14px]">Bus audit &amp; activity trail ({busAudit.length})</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {busAudit.length === 0 ? (
-                <p className="text-[10px] text-[#76857f]">No audit events recorded for this bus yet.</p>
+                <p className="text-[12px] text-[#76857f]">No audit events recorded for this bus yet.</p>
               ) : (
                 busAudit.map((log) => (
-                  <div key={log.id} className="flex items-start justify-between gap-3 rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                  <div key={log.id} className="flex items-start justify-between gap-3 rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                     <div>
                       <strong className="text-[#19332e]">{log.action}</strong>
-                      <p className="text-[9px] text-[#52645e]">{log.details}</p>
+                      <p className="text-[11.5px] text-[#52645e]">{log.details}</p>
                     </div>
-                    <div className="text-right shrink-0 text-[8px] text-[#8a9690]">
+                    <div className="text-right shrink-0 text-[11px] text-[#8a9690]">
                       <div>{log.actorName} ({log.actorRole})</div>
                       <div>{log.timestamp}</div>
                     </div>
@@ -1903,7 +2004,7 @@ function BusProfileView({
                 }}
               />
               {docFileMeta && (
-                <span className="mt-1 block text-[9px] text-[#176f5f]">
+                <span className="mt-1 block text-[11.5px] text-[#176f5f]">
                   Ready for preview: {docFileMeta.fileName} ({docFileMeta.fileSizeKb} KB)
                 </span>
               )}
@@ -1989,7 +2090,7 @@ function BusProfileView({
                   }}
                 />
                 {expFileMeta && (
-                  <span className="mt-1 block text-[9px] text-[#176f5f]">
+                  <span className="mt-1 block text-[11.5px] text-[#176f5f]">
                     Ready for preview: {expFileMeta.fileName} ({expFileMeta.fileSizeKb} KB)
                   </span>
                 )}
@@ -2144,17 +2245,30 @@ function BusProfileView({
             </div>
             <div className="record-form-field">
               <label>Campus / branch</label>
-              <Select value={epBranch} onValueChange={(v) => setEpBranch(v ?? 'Main Campus')}>
+              <Select value={epBranch} onValueChange={(v) => setEpBranch(v ?? (schoolCampuses[0] ?? 'Main Campus'))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="record-form-field record-form-field-wide">
               <label>Owner / leasing company</label>
               <Input value={epOwnerDetails} onChange={(e) => setEpOwnerDetails(e.target.value)} />
+            </div>
+            <div className="record-form-field record-form-field-wide">
+              <VehicleMediaConfigFields
+                draft={epMedia}
+                onChange={setEpMedia}
+                previewVehicle={{
+                  id: vehicle.id,
+                  fleetNumber: epFleetNo || vehicle.fleetNumber,
+                  registrationNumber: epPlate || vehicle.registrationNumber,
+                  speedLimitKmh: vehicle.speedLimitKmh,
+                }}
+              />
             </div>
           </div>
           <DialogFooter>

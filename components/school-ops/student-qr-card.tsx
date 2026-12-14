@@ -129,11 +129,11 @@ export function StudentPhotoAvatar({
 
   const sizeClass =
     size === 'xs'
-      ? 'h-7 w-7 text-[10px] rounded-full'
+      ? 'h-7 w-7 text-[12px] rounded-full'
       : size === 'sm'
-        ? 'h-9 w-9 text-[11px] rounded-xl'
+        ? 'h-9 w-9 text-[12.5px] rounded-xl'
         : size === 'md'
-          ? 'h-11 w-11 text-[13px] rounded-xl'
+          ? 'h-11 w-11 text-[12.5px] rounded-xl'
           : size === 'lg'
             ? 'h-16 w-16 text-[18px] rounded-2xl'
             : 'h-[98px] w-[82px] text-[24px] rounded-xl'
@@ -416,7 +416,7 @@ export function StudentQrPassCard({
     <div
       className={cn(
         'relative overflow-hidden rounded-2xl border border-[#c6dcd0] bg-white shadow-sm',
-        compact ? 'text-[10px]' : 'text-[11px]',
+        compact ? 'text-[11.5px]' : 'text-[13.5px]',
         className,
       )}
     >
@@ -426,14 +426,14 @@ export function StudentQrPassCard({
         <div className="mx-auto mb-2 h-2 w-16 rounded-full border border-white/25 bg-[#0c352d]" />
         <div className="flex items-center justify-between gap-2">
           <div>
-            <div className={cn('font-bold tracking-tight', compact ? 'text-[12px]' : 'text-[14px]')}>
+            <div className={cn('font-bold tracking-tight', compact ? 'text-[13.5px]' : 'text-[15px]')}>
               MWANGAZA ACADEMY
             </div>
-            <div className="text-[9px] font-semibold tracking-wider text-[#cde7dc]">
+            <div className="text-[10.5px] font-semibold tracking-wider text-[#cde7dc]">
               GO DROP · REUSABLE STUDENT PASS
             </div>
           </div>
-          <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[8px] font-bold tracking-wide text-white">
+          <span className="rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-[11.5px] font-bold tracking-wide text-white">
             LIVE SYNCED
           </span>
         </div>
@@ -444,7 +444,7 @@ export function StudentQrPassCard({
         {!compact && (
           <div className="flex flex-col items-center gap-1.5">
             <StudentPhotoAvatar student={student} size="card" />
-            <span className="rounded-md bg-[#eef5f1] px-2 py-0.5 font-mono text-[8px] font-bold text-[#176f5f]">
+            <span className="rounded-md bg-[#eef5f1] px-2 py-0.5 font-mono text-[11.5px] font-bold text-[#176f5f]">
               {student.status.toUpperCase()}
             </span>
           </div>
@@ -454,10 +454,10 @@ export function StudentQrPassCard({
           <div className="flex items-start gap-2.5">
             {compact && <StudentPhotoAvatar student={student} size="md" />}
             <div className="min-w-0">
-              <div className={cn('truncate font-bold text-[#19332e]', compact ? 'text-[13px]' : 'text-[16px]')}>
+              <div className={cn('truncate font-bold text-[#19332e]', compact ? 'text-[15px]' : 'text-[16px]')}>
                 {student.fullName || 'Unnamed Student'}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
                 <span className="font-mono font-semibold text-[#176f5f]">{student.admissionNumber}</span>
                 <span className="text-[#9aa7a1]">·</span>
                 <span className="font-medium text-[#52645e]">{student.className}</span>
@@ -465,27 +465,27 @@ export function StudentQrPassCard({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-[#e6ece8] bg-[#f8fbf9] p-2.5 text-[10px] sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-1.5 rounded-xl border border-[#e6ece8] bg-[#f8fbf9] p-2.5 text-[11.5px] sm:grid-cols-2">
             <div>
-              <span className="block text-[8px] font-bold uppercase tracking-wider text-[#76857f]">Route &amp; Campus</span>
+              <span className="block text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Route &amp; Campus</span>
               <strong className="block truncate text-[#19332e]">
                 {student.requiresTransport === false
                   ? 'Day scholar · No bus'
                   : `${student.routeCode}${route ? ` · ${route.name}` : ''}`}
               </strong>
-              <span className="block truncate text-[9px] text-[#52645e]">{student.branch}</span>
+              <span className="block truncate text-[10.5px] text-[#52645e]">{student.branch}</span>
             </div>
             <div>
-              <span className="block text-[8px] font-bold uppercase tracking-wider text-[#76857f]">Bus &amp; Stop</span>
+              <span className="block text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Bus &amp; Stop</span>
               <strong className="block truncate text-[#19332e]">
                 {student.requiresTransport === false ? 'Campus gate' : bus?.registrationNumber ?? 'Pending bus'}
               </strong>
-              <span className="block truncate text-[9px] text-[#52645e]">
+              <span className="block truncate text-[10.5px] text-[#52645e]">
                 {student.pickupStop || student.assignedStop}
               </span>
             </div>
             <div className="sm:col-span-2">
-              <span className="block text-[8px] font-bold uppercase tracking-wider text-[#76857f]">Guardian Emergency Contact</span>
+              <span className="block text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Guardian Emergency Contact</span>
               <strong className="block truncate text-[#19332e]">
                 {student.guardianName} ({student.relationship}) · {student.guardianPhone || '—'}
               </strong>
@@ -508,18 +508,18 @@ export function StudentQrPassCard({
               </div>
             )}
           </div>
-          <div className="mt-1.5 text-[9px] font-bold text-[#19332e]">Scan to view student info</div>
-          <div className="font-mono text-[8px] font-semibold text-[#176f5f]">{token}</div>
+          <div className="mt-1.5 text-[10.5px] font-bold text-[#19332e]">Scan to view student info</div>
+          <div className="font-mono text-[11.5px] font-semibold text-[#176f5f]">{token}</div>
         </div>
       </div>
 
       {/* Reusable Note Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e6ece8] bg-[#f2f7f4] px-4 py-2 text-[9px] text-[#31584e]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e6ece8] bg-[#f2f7f4] px-4 py-2 text-[10.5px] text-[#31584e]">
         <span className="flex items-center gap-1 font-medium">
           <RefreshCw className="h-3 w-3 text-[#176f5f]" />
           Reusable card · Automatically reflects route, class &amp; bus changes
         </span>
-        <span className="font-mono text-[8px] text-[#52645e]">{student.academicYear}</span>
+        <span className="font-mono text-[11.5px] text-[#52645e]">{student.academicYear}</span>
       </div>
     </div>
   )
@@ -600,7 +600,7 @@ export function StudentQrCardDialog({
                 type="button"
                 onClick={() => setViewMode('card')}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-[10px] font-semibold transition',
+                  'rounded-md px-2.5 py-1 text-[12px] font-semibold transition',
                   viewMode === 'card' ? 'bg-white text-[#176f5f] shadow-2xs' : 'text-[#76857f]',
                 )}
               >
@@ -610,7 +610,7 @@ export function StudentQrCardDialog({
                 type="button"
                 onClick={() => setViewMode('scan-preview')}
                 className={cn(
-                  'rounded-md px-2.5 py-1 text-[10px] font-semibold transition',
+                  'rounded-md px-2.5 py-1 text-[12px] font-semibold transition',
                   viewMode === 'scan-preview' ? 'bg-white text-[#176f5f] shadow-2xs' : 'text-[#76857f]',
                 )}
               >
@@ -624,7 +624,7 @@ export function StudentQrCardDialog({
           <div className="space-y-3 print-qr-area">
             <StudentQrPassCard student={student} bus={bus} route={route} />
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f8faf8] px-3.5 py-2.5 text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-[#f8faf8] px-3.5 py-2.5 text-[12px]">
               <div className="flex items-center gap-2 text-[#52645e]">
                 <Camera className="h-4 w-4 text-[#176f5f]" />
                 <span>
@@ -646,7 +646,7 @@ export function StudentQrCardDialog({
                       e.target.value = ''
                     }}
                   />
-                  <Button type="button" size="sm" variant="outline" className="h-7 bg-white text-[10px]" onClick={() => fileRef.current?.click()}>
+                  <Button type="button" size="sm" variant="outline" className="h-7 bg-white text-[12px]" onClick={() => fileRef.current?.click()}>
                     <Upload className="mr-1 h-3 w-3" /> {student.photoDataUrl ? 'Change Photo' : 'Upload Photo'}
                   </Button>
                   {student.photoDataUrl && (
@@ -654,7 +654,7 @@ export function StudentQrCardDialog({
                       type="button"
                       size="sm"
                       variant="ghost"
-                      className="h-7 text-[10px] text-[#bd5c4d]"
+                      className="h-7 text-[12px] text-[#bd5c4d]"
                       onClick={() => {
                         updateStudent(student.id, { photoDataUrl: undefined, photoName: undefined })
                         toast.info('Student photo removed from card.')
@@ -673,48 +673,48 @@ export function StudentQrCardDialog({
               <StudentPhotoAvatar student={student} size="lg" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge className="bg-[#e8f3ee] text-[9px] text-[#176f5f]">
+                  <Badge className="bg-[#e8f3ee] text-[11.5px] text-[#176f5f]">
                     <ShieldCheck className="mr-1 h-3 w-3" /> Verified Pass Scan
                   </Badge>
-                  <span className="font-mono text-[10px] text-[#52645e]">{token}</span>
+                  <span className="font-mono text-[12px] text-[#52645e]">{token}</span>
                 </div>
                 <h3 className="mt-1 text-[16px] font-bold text-[#19332e]">{student.fullName}</h3>
-                <p className="text-[11px] text-[#52645e]">
+                <p className="text-[13px] text-[#52645e]">
                   {student.admissionNumber} · {student.className} · {student.branch}
                 </p>
               </div>
             </div>
-            <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#e6ece8] bg-white p-3 text-[11px] sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 rounded-xl border border-[#e6ece8] bg-white p-3 text-[13px] sm:grid-cols-2">
               <div className="flex items-start gap-2">
                 <RouteIcon className="mt-0.5 h-4 w-4 text-[#176f5f]" />
                 <div>
-                  <span className="block text-[9px] uppercase text-[#76857f]">Live Route</span>
+                  <span className="block text-[11.5px] uppercase text-[#76857f]">Live Route</span>
                   <strong>{student.requiresTransport === false ? 'Day scholar (No bus)' : `${student.routeCode} · ${route?.name ?? ''}`}</strong>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <Bus className="mt-0.5 h-4 w-4 text-[#176f5f]" />
                 <div>
-                  <span className="block text-[9px] uppercase text-[#76857f]">Live Assigned Bus</span>
+                  <span className="block text-[11.5px] uppercase text-[#76857f]">Live Assigned Bus</span>
                   <strong>{bus ? `${bus.registrationNumber} (${bus.fleetNumber})` : 'Unassigned'}</strong>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-4 w-4 text-[#176f5f]" />
                 <div>
-                  <span className="block text-[9px] uppercase text-[#76857f]">Pickup &amp; Drop-off Stop</span>
+                  <span className="block text-[11.5px] uppercase text-[#76857f]">Pickup &amp; Drop-off Stop</span>
                   <strong>{student.pickupStop || student.assignedStop}</strong>
                 </div>
               </div>
               <div className="flex items-start gap-2">
                 <Phone className="mt-0.5 h-4 w-4 text-[#176f5f]" />
                 <div>
-                  <span className="block text-[9px] uppercase text-[#76857f]">Guardian Emergency Contact</span>
+                  <span className="block text-[11.5px] uppercase text-[#76857f]">Guardian Emergency Contact</span>
                   <strong>{student.guardianName} · {student.guardianPhone}</strong>
                 </div>
               </div>
             </div>
-            <div className="rounded-lg border border-[#e6ece8] bg-white px-3 py-2 font-mono text-[9px] text-[#52645e] break-all">
+            <div className="rounded-lg border border-[#e6ece8] bg-white px-3 py-2 font-mono text-[11.5px] text-[#52645e] break-all">
               QR Payload: {scanUrl}
             </div>
           </div>
@@ -803,7 +803,7 @@ export function BatchQrCardsDialog({
 
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] p-2.5">
           <Select value={routeFilter} onValueChange={(v) => setRouteFilter(v ?? 'All routes')}>
-            <SelectTrigger className="h-8 w-[180px] bg-white text-[10px]">
+            <SelectTrigger className="h-8 w-[180px] bg-white text-[12px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -817,7 +817,7 @@ export function BatchQrCardsDialog({
           </Select>
 
           <Select value={classFilter} onValueChange={(v) => setClassFilter(v ?? 'All classes')}>
-            <SelectTrigger className="h-8 w-[180px] bg-white text-[10px]">
+            <SelectTrigger className="h-8 w-[180px] bg-white text-[12px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -828,7 +828,7 @@ export function BatchQrCardsDialog({
             </SelectContent>
           </Select>
 
-          <span className="ml-auto text-[10px] text-[#52645e]">
+          <span className="ml-auto text-[12px] text-[#52645e]">
             Showing <strong>{filtered.length}</strong> reusable pass(es)
           </span>
         </div>
@@ -845,7 +845,7 @@ export function BatchQrCardsDialog({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="h-6 text-[9px]"
+                    className="h-7 text-[11.5px]"
                     onClick={async () => {
                       await downloadStudentQrCardPng(stu, bus, route)
                       toast.success(`Downloaded PNG pass for ${stu.fullName}`)

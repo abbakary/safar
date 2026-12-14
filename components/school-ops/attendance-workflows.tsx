@@ -300,7 +300,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
             </div>
             <div className="flex flex-col items-end gap-2">
               <Select value={selectedTripId} onValueChange={(v) => v && setSelectedTripId(v)}>
-                <SelectTrigger className="h-8 w-[205px] text-[10px]" aria-label="Choose trip">
+                <SelectTrigger className="h-8 w-[205px] text-[12px]" aria-label="Choose trip">
                   <SelectValue>
                     {(val: string | null) => {
                       const t = trips.find((x) => x.id === val)
@@ -323,7 +323,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
 
         {/* Policy Block Warning if Bus/Driver Restricted */}
         {(busComp?.tripBlocked || (drvElig && !drvElig.eligible)) && (
-          <div className="flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[11px] text-[#964231]">
+          <div className="flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[13px] text-[#964231]">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
               <strong>Dispatch restriction active:</strong>{' '}
@@ -404,7 +404,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                     <Badge
                       variant="outline"
                       className={cn(
-                        'text-[9px]',
+                        'text-[11.5px]',
                         lastScanned.routeMismatch
                           ? 'border-[#e8dec5] bg-[#fcfaf3] text-[#8f5e3b]'
                           : 'border-[#c8dfd3] bg-[#edf6f1] text-[#176f5f]',
@@ -469,18 +469,18 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                   value={qrInput}
                   onChange={(e) => setQrInput(e.target.value)}
                   placeholder="Scan QR card / paste Pass ID (e.g. GD-PASS-...) or Admission No…"
-                  className="h-8 bg-white pl-8 font-mono text-[10px]"
+                  className="h-8 bg-white pl-8 font-mono text-[12px]"
                   aria-label="Scan QR token or student admission number"
                 />
               </div>
-              <Button type="submit" size="sm" className="primary-action h-8 text-[10px]">
+              <Button type="submit" size="sm" className="primary-action h-8 text-[12px]">
                 <Check className="mr-1 h-3.5 w-3.5" /> Verify &amp; Scan
               </Button>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-8 bg-white text-[10px]"
+                className="h-8 bg-white text-[12px]"
                 onClick={() => setCameraOpen((v) => !v)}
               >
                 <Camera className="mr-1 h-3.5 w-3.5" /> {cameraOpen ? 'Stop Camera' : 'Camera Scan'}
@@ -489,14 +489,14 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
 
             {cameraOpen && (
               <div className="space-y-2 rounded-xl border border-[#cde0d5] bg-[#10241f] p-3 text-white">
-                <div className="flex items-center justify-between text-[10px]">
+                <div className="flex items-center justify-between text-[12px]">
                   <span className="font-semibold">Point camera at a student&apos;s QR Pass Card</span>
                   <button type="button" onClick={() => setCameraOpen(false)} className="rounded p-1 hover:bg-white/10">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <video ref={videoRef} muted playsInline className="max-h-56 w-full rounded-lg bg-black object-cover" />
-                {cameraError && <p className="text-[10px] text-[#f5cbb8]">{cameraError}</p>}
+                {cameraError && <p className="text-[12px] text-[#f5cbb8]">{cameraError}</p>}
               </div>
             )}
 
@@ -597,7 +597,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                       type="button"
                       title="Show QR Pass Card"
                       onClick={() => setQrCardStudentId(student.id)}
-                      className="rounded-md border border-[#d6e4dc] bg-white px-1.5 py-0.5 text-[9px] font-semibold text-[#176f5f] hover:bg-[#e8f3ee]"
+                      className="rounded-md border border-[#d6e4dc] bg-white px-1.5 py-0.5 text-[11.5px] font-semibold text-[#176f5f] hover:bg-[#e8f3ee]"
                     >
                       Card
                     </button>
@@ -605,7 +605,7 @@ export function BusAttendance({ onOpenStudent }: { onOpenStudent?: (studentId: s
                       <button
                         type="button"
                         onClick={() => processStudentQrScan(student, true)}
-                        className="rounded-md bg-[#176f5f] px-2 py-0.5 text-[9px] font-semibold text-white hover:bg-[#124c42]"
+                        className="rounded-md bg-[#176f5f] px-2 py-0.5 text-[11.5px] font-semibold text-white hover:bg-[#124c42]"
                       >
                         Scan
                       </button>
@@ -1011,9 +1011,9 @@ export function ClassRegister({
       <Card className="records-card">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#6c7b73]">ACTIVE CLASS SESSION</span>
+            <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#6c7b73]">ACTIVE CLASS SESSION</span>
             <Select value={activeSession?.id ?? ''} onValueChange={(v) => v && setSelectedSessionId(v)}>
-              <SelectTrigger className="h-8 w-[265px] text-[10px]" aria-label="Select class register">
+              <SelectTrigger className="h-8 w-[265px] text-[12px]" aria-label="Select class register">
                 <SelectValue>
                   {(val: string | null) => {
                     const r = classRegisters.find((x) => x.id === val)
@@ -1033,7 +1033,7 @@ export function ClassRegister({
 
           <div className="flex flex-wrap items-center gap-2">
             {canEditRegister && (
-              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openEditSession} disabled={!activeSession}>
+              <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={openEditSession} disabled={!activeSession}>
                 <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit session
               </Button>
             )}
@@ -1041,7 +1041,7 @@ export function ClassRegister({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 text-[10px]"
+                className="h-8 text-[12px]"
                 onClick={() => {
                   setPickStudentId(unassignedStudents[0]?.id ?? '')
                   setAddExistingOpen(true)
@@ -1051,14 +1051,14 @@ export function ClassRegister({
               </Button>
             )}
             {canCreateModule('Students') && onAddStudent && (
-              <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={onAddStudent}>
+              <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={onAddStudent}>
                 <Plus className="mr-1.5 h-3.5 w-3.5" /> Register new student
               </Button>
             )}
             {canCreateRegister && (
               <Button
                 size="sm"
-                className="primary-action h-8 text-[10px]"
+                className="primary-action h-8 text-[12px]"
                 onClick={() => {
                   setNewSelectedStudentIds(students.slice(0, 5).map((s) => s.id))
                   setCreateOpen(true)
@@ -1071,7 +1071,7 @@ export function ClassRegister({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]"
+                className="h-8 text-[12px] text-[#bd5c4d] hover:text-[#bd5c4d]"
                 onClick={() => setDeleteRegOpen(true)}
               >
                 <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete session
@@ -1234,19 +1234,19 @@ export function ClassRegister({
             <Card className="records-card">
               <CardHeader className="records-header">
                 <div>
-                  <CardTitle className="text-[12px]">Register correction requests ({sessionCorrections.length})</CardTitle>
+                  <CardTitle className="text-[14px]">Register correction requests ({sessionCorrections.length})</CardTitle>
                   <p>Post-submission changes require Office Admin or Director approval and stay in the audit trail.</p>
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">
                 {sessionCorrections.map((cor) => (
-                  <div key={cor.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[10px]">
+                  <div key={cor.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[12px]">
                     <div>
                       <strong className="text-[#19332e]">
                         {cor.studentName}: {cor.previousStatus} → {cor.requestedStatus}
                       </strong>
-                      <div className="text-[9px] text-[#52645e]">Reason: {cor.reason}</div>
-                      <div className="text-[8px] text-[#8a9690]">Requested by {cor.requestedBy} · {cor.createdAt}</div>
+                      <div className="text-[11.5px] text-[#52645e]">Reason: {cor.reason}</div>
+                      <div className="text-[11px] text-[#8a9690]">Requested by {cor.requestedBy} · {cor.createdAt}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       {cor.status === 'Pending approval' && canManageAdmin ? (
@@ -1254,7 +1254,7 @@ export function ClassRegister({
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 text-[9px] text-[#bd5c4d]"
+                            className="h-7 text-[11.5px] text-[#bd5c4d]"
                             onClick={() => {
                               resolveClassCorrection(cor.id, false)
                               toast.info('Correction request rejected.')
@@ -1264,7 +1264,7 @@ export function ClassRegister({
                           </Button>
                           <Button
                             size="sm"
-                            className="primary-action h-7 text-[9px]"
+                            className="primary-action h-7 text-[11.5px]"
                             onClick={() => {
                               resolveClassCorrection(cor.id, true)
                               toast.success(`Approved correction for ${cor.studentName}.`)
@@ -1274,7 +1274,7 @@ export function ClassRegister({
                           </Button>
                         </>
                       ) : (
-                        <Badge variant="secondary" className="text-[8px]">{cor.status}</Badge>
+                        <Badge variant="secondary" className="text-[11px]">{cor.status}</Badge>
                       )}
                     </div>
                   </div>
@@ -1368,7 +1368,7 @@ export function ClassRegister({
                       newSelectedStudentIds.length === students.length ? [] : students.map((s) => s.id),
                     )
                   }
-                  className="text-[10px] font-semibold text-[#176f5f] hover:underline"
+                  className="text-[12px] font-semibold text-[#176f5f] hover:underline"
                 >
                   {newSelectedStudentIds.length === students.length ? 'Clear all' : 'Select all students'}
                 </button>
@@ -1379,7 +1379,7 @@ export function ClassRegister({
                   return (
                     <label
                       key={stu.id}
-                      className="flex cursor-pointer items-center gap-2 rounded-md border border-[#e6ece8] bg-white px-2.5 py-1.5 text-[10px] text-[#19332e]"
+                      className="flex cursor-pointer items-center gap-2 rounded-md border border-[#e6ece8] bg-white px-2.5 py-1.5 text-[12px] text-[#19332e]"
                     >
                       <input
                         type="checkbox"
@@ -1558,7 +1558,7 @@ export function ClassRegister({
           <div className="dialog-fields">
             <div className="record-form-field record-form-field-wide">
               <label>Recipients ({absentStudents.length})</label>
-              <div className="space-y-1 rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-2.5 text-[10px]">
+              <div className="space-y-1 rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-2.5 text-[12px]">
                 {absentStudents.map((s) => (
                   <div key={s.id} className="flex items-center justify-between gap-2">
                     <span><strong>{s.fullName}</strong> ({statuses[s.id]}) → {s.guardianName}</span>

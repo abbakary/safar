@@ -184,7 +184,7 @@ export function StudentTransportModule({
 
       {/* Parent isolation notice */}
       {isParent && (
-        <div className="flex items-center gap-2.5 rounded-xl border border-[#d6e7dd] bg-[#f2f8f5] px-4 py-2.5 text-[11px] text-[#176f5f]">
+        <div className="flex items-center gap-2.5 rounded-xl border border-[#d6e7dd] bg-[#f2f8f5] px-4 py-2.5 text-[13px] text-[#176f5f]">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
             <strong>Privacy protection active:</strong> Parent accounts can only view their linked children&apos;s transport history, bus/route details and notifications. Other students, driver private documents and school finances are hidden.
@@ -196,7 +196,7 @@ export function StudentTransportModule({
         {/* Left column: Student roster / linked children selector */}
         <Card className="records-card lg:col-span-4">
           <CardHeader className="pb-2">
-            <CardTitle className="text-[12px]">
+            <CardTitle className="text-[14px]">
               {isParent ? `Linked children (${accessibleStudents.length})` : `Student transport roster (${accessibleStudents.length})`}
             </CardTitle>
             {!isParent && (
@@ -205,7 +205,7 @@ export function StudentTransportModule({
                 placeholder="Search student, ID, stop…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="mt-2 h-8 text-[10px]"
+                className="mt-2 h-8 text-[12px]"
               />
             )}
           </CardHeader>
@@ -230,18 +230,18 @@ export function StudentTransportModule({
                     <StudentPhotoAvatar student={stu} size="xs" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <strong className="truncate text-[11px] text-[#19332e]">{stu.fullName}</strong>
+                        <strong className="truncate text-[14.5px] text-[#19332e]">{stu.fullName}</strong>
                         {hasMissing && <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#bd5c4d]" />}
                       </div>
-                      <span className="block truncate text-[9px] text-[#76857f]">
+                      <span className="block truncate text-[11.5px] text-[#76857f]">
                         {stu.className} · {stu.routeCode} · {stu.assignedStop}
                       </span>
-                      <span className="block text-[8px] text-[#8a9690]">
+                      <span className="block text-[11px] text-[#8a9690]">
                         Bus {bus?.registrationNumber ?? '—'} · {getStudentQrToken(stu)}
                       </span>
                     </div>
                   </div>
-                  <Badge variant="secondary" className="shrink-0 text-[8px]">
+                  <Badge variant="secondary" className="shrink-0 text-[11px]">
                     {stuToday.filter((e) => e.evidenceState !== 'Missing evidence').length}/4 today
                   </Badge>
                 </button>
@@ -266,14 +266,14 @@ export function StudentTransportModule({
                           <StudentPhotoAvatar student={activeStudent} size="md" />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">STUDENT TRANSPORT PROFILE</span>
+                              <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">STUDENT TRANSPORT PROFILE</span>
                               <span className="status-pill status-positive"><i />{activeStudent.status}</span>
                             </div>
                             <h2 className="mt-0.5 text-[18px] font-bold text-[#19332e]">{activeStudent.fullName}</h2>
-                            <p className="text-[10px] text-[#52645e]">
+                            <p className="text-[12px] text-[#52645e]">
                               Student ID: <strong>{activeStudent.admissionNumber}</strong> · Class: <strong>{activeStudent.className}</strong> · Route: <strong>{activeStudent.routeCode}</strong> · Stop: <strong>{activeStudent.assignedStop}</strong>
                             </p>
-                            <p className="mt-0.5 text-[9px] text-[#76857f]">
+                            <p className="mt-0.5 text-[11.5px] text-[#76857f]">
                               Assigned bus:{' '}
                               {bus && !isParent && onOpenBus ? (
                                 <button onClick={() => onOpenBus(bus.id)} className="font-semibold text-[#176f5f] hover:underline">
@@ -290,13 +290,13 @@ export function StudentTransportModule({
 
                         {!isParent && (
                           <div className="flex items-center gap-1.5 rounded-lg border border-[#e6ece8] bg-[#f7faf8] p-1">
-                            <span className="px-2 text-[9px] font-semibold text-[#76857f]">View permissions:</span>
+                            <span className="px-2 text-[11.5px] font-semibold text-[#76857f]">View permissions:</span>
                             {(['School', 'Parent'] as const).map((mode) => (
                               <button
                                 key={mode}
                                 onClick={() => setViewPermission(mode)}
                                 className={cn(
-                                  'rounded-md px-2.5 py-1 text-[9px] font-medium transition',
+                                  'rounded-md px-2.5 py-1 text-[11.5px] font-medium transition',
                                   effectiveViewPermission === mode ? 'bg-white text-[#176f5f] shadow-xs' : 'text-[#76857f]',
                                 )}
                               >
@@ -311,7 +311,7 @@ export function StudentTransportModule({
 
                   {/* Today's 4-stage Transport Evidence Timeline (Section 3A) */}
                   <div className="mt-4">
-                    <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-[#76857f]">
+                    <div className="mb-2 text-[11.5px] font-semibold uppercase tracking-wide text-[#76857f]">
                       Today&apos;s transport evidence ({TODAY_ISO})
                     </div>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -325,7 +325,7 @@ export function StudentTransportModule({
                           <div
                             key={stage}
                             className={cn(
-                              'rounded-xl border p-3 text-[10px]',
+                              'rounded-xl border p-3 text-[12px]',
                               isMissing
                                 ? 'border-[#ebc8be] bg-[#fdf4f1]'
                                 : isManual
@@ -353,13 +353,13 @@ export function StudentTransportModule({
                                 {ev ? ev.evidenceState : 'Awaiting evidence'}
                               </span>
                             </div>
-                            <div className="mt-1 text-[9px] text-[#52645e]">
+                            <div className="mt-1 text-[11.5px] text-[#52645e]">
                               {ev ? (
                                 <>
                                   {ev.timestamp !== '—' ? `${ev.timestamp} EAT` : 'No timestamp'} · <strong>{ev.method}</strong> · Bus {bus?.registrationNumber ?? '—'}
                                   {ev.manualReason && <span className="mt-0.5 block text-[#8f5e3b]">Note: {ev.manualReason}</span>}
                                   {effectiveViewPermission === 'School' && (
-                                    <span className="mt-0.5 block text-[8px] text-[#8a9690]">
+                                    <span className="mt-0.5 block text-[11px] text-[#8a9690]">
                                       Recorded by {ev.recorderName} · Device {ev.deviceId} · {ev.syncStatus}
                                     </span>
                                   )}
@@ -390,7 +390,7 @@ export function StudentTransportModule({
                           key={p}
                           onClick={() => setPeriod(p)}
                           className={cn(
-                            'rounded-md px-2.5 py-1 text-[10px] font-medium transition',
+                            'rounded-md px-2.5 py-1 text-[12px] font-medium transition',
                             period === p ? 'bg-white text-[#176f5f] shadow-xs' : 'text-[#76857f]',
                           )}
                         >
@@ -400,7 +400,7 @@ export function StudentTransportModule({
                     </div>
                     {period === 'Year' && (
                       <Select value={yearMode} onValueChange={(v) => setYearMode((v ?? 'Academic year') as 'Academic year' | 'Calendar year')}>
-                        <SelectTrigger className="h-7 w-[145px] text-[9px]"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-7 w-[145px] text-[11.5px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="Academic year">Academic year (2026)</SelectItem>
                           <SelectItem value="Calendar year">Calendar year (2026)</SelectItem>
@@ -413,20 +413,20 @@ export function StudentTransportModule({
                 <CardContent className="space-y-3">
                   <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3 sm:grid-cols-3">
                     <div>
-                      <span className="text-[9px] text-[#76857f]">Recorded transport events ({period})</span>
+                      <span className="text-[11.5px] text-[#76857f]">Recorded transport events ({period})</span>
                       <div className="text-[18px] font-bold text-[#19332e]">
-                        {recordedCount} <small className="text-[11px] font-normal text-[#76857f]">/ {expectedEvents} expected</small>
+                        {recordedCount} <small className="text-[12.5px] font-normal text-[#76857f]">/ {expectedEvents} expected</small>
                       </div>
                     </div>
                     <div>
-                      <span className="text-[9px] text-[#76857f]">Breakdown</span>
-                      <div className="mt-0.5 text-[11px] font-medium text-[#19332e]">
+                      <span className="text-[11.5px] text-[#76857f]">Breakdown</span>
+                      <div className="mt-0.5 text-[13px] font-medium text-[#19332e]">
                         {boardingCount} boarding events · {arrivalCount} arrival events
                       </div>
                     </div>
                     <div>
-                      <span className="text-[9px] text-[#76857f]">Verification mix</span>
-                      <div className="mt-0.5 text-[11px] font-medium text-[#19332e]">
+                      <span className="text-[11.5px] text-[#76857f]">Verification mix</span>
+                      <div className="mt-0.5 text-[13px] font-medium text-[#19332e]">
                         {studentEvents.filter((e) => e.evidenceState === 'Verified').length} QR ·{' '}
                         {studentEvents.filter((e) => e.evidenceState === 'Manual entry').length} manual ·{' '}
                         {studentEvents.filter((e) => e.evidenceState === 'Missing evidence').length} missing
@@ -437,28 +437,28 @@ export function StudentTransportModule({
                   {/* Evidence Ledger */}
                   <div className="space-y-2">
                     {studentEvents.length === 0 ? (
-                      <p className="py-6 text-center text-[11px] text-[#76857f]">No stored transport events for this period.</p>
+                      <p className="py-6 text-center text-[13px] text-[#76857f]">No stored transport events for this period.</p>
                     ) : (
                       studentEvents.map((ev) => {
                         const bus = vehicles.find((v) => v.id === ev.vehicleId)
                         const linkedCorrections = studentCorrections.filter((c) => c.originalEventId === ev.id)
                         return (
-                          <div key={ev.id} className="rounded-xl border border-[#e6ece8] bg-white p-3 text-[10px]">
+                          <div key={ev.id} className="rounded-xl border border-[#e6ece8] bg-white p-3 text-[12px]">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-2">
-                                <strong className="text-[11px] text-[#19332e]">{ev.eventDate} · {ev.eventType}</strong>
+                                <strong className="text-[14.5px] text-[#19332e]">{ev.eventDate} · {ev.eventType}</strong>
                                 <span className={cn('status-pill', ev.evidenceState === 'Verified' ? 'status-positive' : ev.evidenceState === 'Manual entry' ? 'status-warning' : 'status-negative')}>
                                   <i />{ev.evidenceState}
                                 </span>
-                                <Badge variant="outline" className="text-[8px]">{ev.method}</Badge>
+                                <Badge variant="outline" className="text-[11px]">{ev.method}</Badge>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-[10px] text-[#52645e]">{ev.timestamp} EAT</span>
+                                <span className="font-mono text-[12px] text-[#52645e]">{ev.timestamp} EAT</span>
                                 {effectiveViewPermission === 'School' && !isParent && (
                                   <Button
                                     size="sm"
                                     variant="outline"
-                                    className="h-6 px-2 text-[8px]"
+                                    className="h-7 px-2 text-[12.5px]"
                                     onClick={() => {
                                       setCorEvent(ev)
                                       setCorTime(/^\d{2}:\d{2}$/.test(ev.timestamp) ? ev.timestamp : '07:25')
@@ -476,7 +476,7 @@ export function StudentTransportModule({
                               </div>
                             </div>
 
-                            <div className="mt-1 text-[9px] text-[#76857f]">
+                            <div className="mt-1 text-[11.5px] text-[#76857f]">
                               Bus {bus?.registrationNumber ?? ev.vehicleId}
                               {effectiveViewPermission === 'School' && (
                                 <>
@@ -487,11 +487,11 @@ export function StudentTransportModule({
                             </div>
 
                             {ev.manualReason && (
-                              <div className="mt-1 text-[9px] text-[#9b5b3e]">Reason: {ev.manualReason}</div>
+                              <div className="mt-1 text-[11.5px] text-[#9b5b3e]">Reason: {ev.manualReason}</div>
                             )}
 
                             {linkedCorrections.map((cor) => (
-                              <div key={cor.id} className="mt-2 rounded-lg border border-[#d6e4dc] bg-[#f4f8f5] px-2.5 py-1.5 text-[9px] text-[#31584e]">
+                              <div key={cor.id} className="mt-2 rounded-lg border border-[#d6e4dc] bg-[#f4f8f5] px-2.5 py-1.5 text-[11.5px] text-[#31584e]">
                                 <strong>Correction ({cor.correctedState} · {cor.correctedTime}):</strong> {cor.reason} — Approved by {cor.approvedBy} ({cor.createdAt}). <em>Original event preserved.</em>
                               </div>
                             ))}

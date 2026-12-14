@@ -224,7 +224,7 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
             placeholder="Search driver name, ID or route…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-8 w-[220px] text-[11px]"
+            className="h-8 w-[220px] text-[12.5px]"
           />
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -237,16 +237,16 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10 border border-[#dce6e0] bg-[#e8f3ee] text-[#176f5f]">
-                      <AvatarFallback className="text-[11px] font-bold">
+                      <AvatarFallback className="text-[12.5px] font-bold">
                         {drv.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                       </AvatarFallback>
                     </Avatar>
                     <div>
                       <div className="flex items-center gap-2">
-                        <strong className="text-[13px] text-[#19332e]">{drv.fullName}</strong>
-                        <span className="rounded bg-[#f0f4f1] px-1.5 py-0.5 font-mono text-[9px] text-[#52645e]">{drv.staffNumber}</span>
+                        <strong className="text-[14.5px] text-[#19332e]">{drv.fullName}</strong>
+                        <span className="rounded bg-[#f0f4f1] px-1.5 py-0.5 font-mono text-[11.5px] text-[#52645e]">{drv.staffNumber}</span>
                       </div>
-                      <p className="text-[10px] text-[#76857f]">{drv.phone} · {drv.branch}</p>
+                      <p className="text-[12px] text-[#76857f]">{drv.phone} · {drv.branch}</p>
                     </div>
                   </div>
                   <span className={cn('status-pill', elig.eligible ? 'status-positive' : 'status-negative')}>
@@ -254,42 +254,42 @@ export function DriverModule({ selectedDriverId, onSelectDriver, onOpenBus }: Dr
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[10px]">
+                <div className="grid grid-cols-3 gap-2 rounded-lg bg-[#f7faf8] p-2.5 text-[12px]">
                   <div>
-                    <span className="block text-[8px] text-[#89958f]">Assigned bus</span>
+                    <span className="block text-[11px] text-[#89958f]">Assigned bus</span>
                     <strong>{bus ? `${bus.registrationNumber}` : 'Unassigned'}</strong>
                   </div>
                   <div>
-                    <span className="block text-[8px] text-[#89958f]">Licence expiry</span>
+                    <span className="block text-[11px] text-[#89958f]">Licence expiry</span>
                     <strong>{licence?.expiryDate ?? 'Missing'}</strong>
                   </div>
                   <div>
-                    <span className="block text-[8px] text-[#89958f]">Punctuality / Safety</span>
+                    <span className="block text-[11px] text-[#89958f]">Punctuality / Safety</span>
                     <strong>{drv.punctualityPct}% · {drv.safetyScore}pts</strong>
                   </div>
                 </div>
 
                 {!elig.eligible && (
-                  <div className="flex items-center gap-2 rounded-lg border border-[#efd7cf] bg-[#fdf4f1] px-2.5 py-1.5 text-[10px] text-[#9b4f3d]">
+                  <div className="flex items-center gap-2 rounded-lg border border-[#efd7cf] bg-[#fdf4f1] px-2.5 py-1.5 text-[12px] text-[#9b4f3d]">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{elig.reasons[0]}</span>
                   </div>
                 )}
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[9px] text-[#89958f]">Route {drv.assignedRouteCode ?? '—'} · {drv.tripsCompletedMonth} trips this month</span>
+                  <span className="text-[11.5px] text-[#89958f]">Route {drv.assignedRouteCode ?? '—'} · {drv.tripsCompletedMonth} trips this month</span>
                   <div className="flex items-center gap-1.5">
                     {canEditDriver && (
-                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px]" onClick={() => openEditDriver(drv)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[12px]" onClick={() => openEditDriver(drv)}>
                         <Edit3 className="mr-1 h-3 w-3" /> Edit
                       </Button>
                     )}
                     {canDeleteDriver && (
-                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteDriverTarget(drv)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2.5 text-[12px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteDriverTarget(drv)}>
                         <Trash2 className="mr-1 h-3 w-3" /> Delete
                       </Button>
                     )}
-                    <Button size="sm" className="primary-action h-7 px-3 text-[10px]" onClick={() => onSelectDriver(drv.id)}>
+                    <Button size="sm" className="primary-action h-7 px-3 text-[12px]" onClick={() => onSelectDriver(drv.id)}>
                       Open Driver Profile
                     </Button>
                   </div>
@@ -639,7 +639,7 @@ function DriverProfileView({
 
   return (
     <div className="space-y-4">
-      <Button variant="ghost" size="sm" onClick={onBack} className="h-8 px-2 text-[11px] text-[#52645e]">
+      <Button variant="ghost" size="sm" onClick={onBack} className="h-8 px-2 text-[12.5px] text-[#52645e]">
         <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Back to Drivers
       </Button>
 
@@ -649,19 +649,19 @@ function DriverProfileView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3.5">
               <Avatar className="h-12 w-12 border border-[#d6e4dc] bg-[#e8f3ee] text-[#176f5f]">
-                <AvatarFallback className="text-[14px] font-bold">
+                <AvatarFallback className="text-[12px] font-bold">
                   {driver.fullName.split(' ').map((n) => n[0]).join('').slice(0, 2)}
                 </AvatarFallback>
               </Avatar>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">DRIVER PROFILE</span>
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">DRIVER PROFILE</span>
                   <span className={cn('status-pill', driver.employmentStatus === 'Active' ? 'status-positive' : 'status-warning')}>
                     <i />{driver.employmentStatus}
                   </span>
                 </div>
                 <h1 className="mt-1 text-[22px] font-bold text-[#19332e]">{driver.fullName}</h1>
-                <p className="text-[11px] text-[#52645e]">
+                <p className="text-[13px] text-[#52645e]">
                   Driver ID: <strong>{driver.staffNumber}</strong> · Assigned bus:{' '}
                   {bus ? (
                     <button onClick={() => onOpenBus(bus.id)} className="font-semibold text-[#176f5f] hover:underline">
@@ -669,7 +669,7 @@ function DriverProfileView({
                     </button>
                   ) : 'Unassigned'} · Route {driver.assignedRouteCode ?? '—'}
                 </p>
-                <p className="mt-1 text-[10px] text-[#76857f]">
+                <p className="mt-1 text-[12px] text-[#76857f]">
                   {driver.phone} · {driver.email} · Emergency: {driver.emergencyContactName} ({driver.emergencyContactPhone})
                 </p>
               </div>
@@ -678,21 +678,21 @@ function DriverProfileView({
             <div className="flex flex-wrap gap-2">
               {canEditDriver && (
                 <>
-                  <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={openProfileEdit}>
+                  <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={openProfileEdit}>
                     <Edit3 className="mr-1.5 h-3.5 w-3.5" /> Edit driver
                   </Button>
-                  <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setQualOpen(true)}>
+                  <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setQualOpen(true)}>
                     <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Add licence / training
                   </Button>
                 </>
               )}
               {canViewDisciplinary && canEditDriver && (
-                <Button variant="outline" size="sm" className="h-8 text-[10px]" onClick={() => setIncOpen(true)}>
+                <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={() => setIncOpen(true)}>
                   <Plus className="mr-1.5 h-3.5 w-3.5" /> Log incident / note
                 </Button>
               )}
               {canDeleteDriver && (
-                <Button variant="outline" size="sm" className="h-8 text-[10px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
+                <Button variant="outline" size="sm" className="h-8 text-[12px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteProfileOpen(true)}>
                   <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Delete
                 </Button>
               )}
@@ -700,7 +700,7 @@ function DriverProfileView({
           </div>
 
           {!elig.eligible && (
-            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[11px] text-[#964231]">
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3 text-[13px] text-[#964231]">
               <ShieldAlert className="h-4 w-4 shrink-0" />
               <span><strong>Trip assignment restricted:</strong> {elig.reasons.join('. ')}</span>
             </div>
@@ -708,21 +708,21 @@ function DriverProfileView({
 
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Driving licence</span>
+              <span className="text-[11.5px] text-[#76857f]">Driving licence</span>
               <div className={cn('mt-1 text-[12px] font-semibold', elig.licenceStatus === 'Valid' ? 'text-[#176f5f]' : 'text-[#bd5c4d]')}>
                 {elig.licenceStatus}
               </div>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Punctuality</span>
+              <span className="text-[11.5px] text-[#76857f]">Punctuality</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">{driver.punctualityPct}%</div>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Safety score</span>
+              <span className="text-[11.5px] text-[#76857f]">Safety score</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">{driver.safetyScore} / 100</div>
             </div>
             <div className="rounded-lg border border-[#e6ece8] bg-[#fafcfb] p-3">
-              <span className="text-[9px] text-[#76857f]">Employed since</span>
+              <span className="text-[11.5px] text-[#76857f]">Employed since</span>
               <div className="mt-1 text-[12px] font-semibold text-[#19332e]">{driver.employmentDate}</div>
             </div>
           </div>
@@ -731,27 +731,27 @@ function DriverProfileView({
 
       <Tabs defaultValue="licences">
         <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-[#e6ece8] bg-white p-1.5">
-          <TabsTrigger value="licences" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Licences &amp; Training ({quals.length})</TabsTrigger>
-          <TabsTrigger value="trips" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Trips &amp; Assignments ({drvTrips.length})</TabsTrigger>
-          <TabsTrigger value="safety" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Speed &amp; Deviations ({drvSpeeds.length + drvDevs.length})</TabsTrigger>
-          <TabsTrigger value="inspections" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Inspections &amp; Incidents</TabsTrigger>
-          <TabsTrigger value="docs" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Documents ({drvDocs.length})</TabsTrigger>
+          <TabsTrigger value="licences" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Licences &amp; Training ({quals.length})</TabsTrigger>
+          <TabsTrigger value="trips" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Trips &amp; Assignments ({drvTrips.length})</TabsTrigger>
+          <TabsTrigger value="safety" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Speed &amp; Deviations ({drvSpeeds.length + drvDevs.length})</TabsTrigger>
+          <TabsTrigger value="inspections" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Inspections &amp; Incidents</TabsTrigger>
+          <TabsTrigger value="docs" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Documents ({drvDocs.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="licences" className="mt-3">
           <Card className="records-card">
-            <CardHeader><CardTitle className="text-[12px]">Driving licences &amp; safety qualifications</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-[14px]">Driving licences &amp; safety qualifications</CardTitle></CardHeader>
             <CardContent className="space-y-2.5">
               {quals.map((q) => {
                 const left = daysUntil(q.expiryDate)
                 const qAtt = q.attachmentId ? attachments.find((a) => a.id === q.attachmentId) : undefined
                 return (
-                  <div key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] p-3.5 text-[10px]">
+                  <div key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e6ece8] p-3.5 text-[12px]">
                     <div>
                       <div className="flex items-center gap-2">
-                        <strong className="text-[12px] text-[#19332e]">{q.title}</strong>
-                        <Badge variant="secondary" className="text-[8px]">{q.type}</Badge>
-                        {q.licenceClass && <Badge variant="outline" className="text-[8px]">{q.licenceClass}</Badge>}
+                        <strong className="text-[14px] text-[#19332e]">{q.title}</strong>
+                        <Badge variant="secondary" className="text-[11px]">{q.type}</Badge>
+                        {q.licenceClass && <Badge variant="outline" className="text-[11px]">{q.licenceClass}</Badge>}
                       </div>
                       <div className="mt-1 text-[#52645e]">
                         Ref: <strong className="font-mono">{q.referenceNumber}</strong> · {q.issuingAuthority} · Expires <strong>{q.expiryDate}</strong>
@@ -767,12 +767,12 @@ function DriverProfileView({
                         <i />{q.verificationStatus}
                       </span>
                       {qAtt && (
-                        <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => setPreviewDoc(qAtt)}>
+                        <Button size="sm" variant="outline" className="h-7 text-[11.5px]" onClick={() => setPreviewDoc(qAtt)}>
                           <Eye className="mr-1 h-3 w-3" /> Preview
                         </Button>
                       )}
                       {canVerifyDocs && q.verificationStatus === 'Pending Verification' && (
-                        <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => { verifyDriverQualification(q.id, 'Verified'); toast.success('Qualification verified.') }}>
+                        <Button size="sm" variant="outline" className="h-7 text-[11.5px]" onClick={() => { verifyDriverQualification(q.id, 'Verified'); toast.success('Qualification verified.') }}>
                           <CheckCircle2 className="mr-1 h-3 w-3" /> Verify
                         </Button>
                       )}
@@ -787,13 +787,13 @@ function DriverProfileView({
         <TabsContent value="trips" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Today&apos;s &amp; recent trips</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Today&apos;s &amp; recent trips</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {drvTrips.map((t) => (
-                  <div key={t.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                  <div key={t.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                     <div>
                       <strong>{t.name}</strong>
-                      <span className="block text-[9px] text-[#76857f]">{t.date} · Planned {t.scheduledDeparture} · Actual {t.actualStart ?? '—'}</span>
+                      <span className="block text-[11.5px] text-[#76857f]">{t.date} · Planned {t.scheduledDeparture} · Actual {t.actualStart ?? '—'}</span>
                     </div>
                     <span className={cn('status-pill', t.status === 'Completed' ? 'status-positive' : 'status-warning')}><i />{t.status}</span>
                   </div>
@@ -801,17 +801,17 @@ function DriverProfileView({
               </CardContent>
             </Card>
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Vehicle assignment history</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Vehicle assignment history</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {drvAssigns.map((a) => {
                   const v = vehicles.find((veh) => veh.id === a.vehicleId)
                   return (
-                    <div key={a.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                    <div key={a.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                       <div>
                         <strong>{v?.registrationNumber ?? a.vehicleId} · Route {a.routeCode}</strong>
-                        <span className="block text-[9px] text-[#76857f]">Attendant: {a.attendantName}</span>
+                        <span className="block text-[11.5px] text-[#76857f]">Attendant: {a.attendantName}</span>
                       </div>
-                      <span className="text-[9px] text-[#76857f]">{a.startDate} – {a.endDate ?? 'Present'}</span>
+                      <span className="text-[11.5px] text-[#76857f]">{a.startDate} – {a.endDate ?? 'Present'}</span>
                     </div>
                   )
                 })}
@@ -823,23 +823,23 @@ function DriverProfileView({
         <TabsContent value="safety" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Speed alerts ({drvSpeeds.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Speed alerts ({drvSpeeds.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
-                {drvSpeeds.length === 0 ? <p className="text-[10px] text-[#76857f]">Clean record — no speed alerts.</p> : drvSpeeds.map((s) => (
-                  <div key={s.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[10px]">
+                {drvSpeeds.length === 0 ? <p className="text-[12px] text-[#76857f]">Clean record — no speed alerts.</p> : drvSpeeds.map((s) => (
+                  <div key={s.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[12px]">
                     <strong className="text-[#bd5c4d]">{s.recordedSpeedKmh} km/h (limit {s.limitKmh} km/h)</strong>
-                    <p className="text-[9px] text-[#52645e]">{s.location} · {s.timestamp}</p>
+                    <p className="text-[11.5px] text-[#52645e]">{s.location} · {s.timestamp}</p>
                   </div>
                 ))}
               </CardContent>
             </Card>
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Route deviations ({drvDevs.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Route deviations ({drvDevs.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
-                {drvDevs.length === 0 ? <p className="text-[10px] text-[#76857f]">No route deviations recorded.</p> : drvDevs.map((d) => (
-                  <div key={d.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[10px]">
+                {drvDevs.length === 0 ? <p className="text-[12px] text-[#76857f]">No route deviations recorded.</p> : drvDevs.map((d) => (
+                  <div key={d.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[12px]">
                     <strong className="text-[#a85e3d]">{d.type}</strong>
-                    <p className="text-[9px] text-[#52645e]">{d.location} · {d.notes}</p>
+                    <p className="text-[11.5px] text-[#52645e]">{d.location} · {d.notes}</p>
                   </div>
                 ))}
               </CardContent>
@@ -850,13 +850,13 @@ function DriverProfileView({
         <TabsContent value="inspections" className="mt-3">
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Daily vehicle inspections ({drvInsps.length})</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Daily vehicle inspections ({drvInsps.length})</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {drvInsps.map((ins) => (
-                  <div key={ins.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                  <div key={ins.id} className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                     <div>
                       <strong>{ins.date} {ins.time} · {ins.odometerKm.toLocaleString()} km</strong>
-                      {ins.defectNotes && <span className="block text-[9px] text-[#bd5c4d]">{ins.defectNotes}</span>}
+                      {ins.defectNotes && <span className="block text-[11.5px] text-[#bd5c4d]">{ins.defectNotes}</span>}
                     </div>
                     <span className={cn('status-pill', ins.result === 'Good' ? 'status-positive' : 'status-negative')}><i />{ins.result}</span>
                   </div>
@@ -864,21 +864,21 @@ function DriverProfileView({
               </CardContent>
             </Card>
             <Card className="records-card">
-              <CardHeader><CardTitle className="text-[12px]">Incidents &amp; disciplinary records</CardTitle></CardHeader>
+              <CardHeader><CardTitle className="text-[14px]">Incidents &amp; disciplinary records</CardTitle></CardHeader>
               <CardContent className="space-y-2">
                 {!canViewDisciplinary ? (
-                  <p className="text-[10px] text-[#76857f]">Restricted to authorised HR, Transport Management and Director roles.</p>
+                  <p className="text-[12px] text-[#76857f]">Restricted to authorised HR, Transport Management and Director roles.</p>
                 ) : drvIncidents.length === 0 ? (
-                  <p className="text-[10px] text-[#76857f]">No incidents or disciplinary actions recorded.</p>
+                  <p className="text-[12px] text-[#76857f]">No incidents or disciplinary actions recorded.</p>
                 ) : (
                   drvIncidents.map((inc) => (
-                    <div key={inc.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[10px]">
+                    <div key={inc.id} className="rounded-lg border border-[#e6ece8] p-2.5 text-[12px]">
                       <div className="flex items-center justify-between">
                         <strong>{inc.type} · {inc.severity}</strong>
-                        <span className="text-[8px] text-[#8a9690]">{inc.date}</span>
+                        <span className="text-[11px] text-[#8a9690]">{inc.date}</span>
                       </div>
                       <p className="mt-1 text-[#52645e]">{inc.summary}</p>
-                      <p className="mt-0.5 text-[9px] text-[#76857f]">Action: {inc.actionTaken}</p>
+                      <p className="mt-0.5 text-[11.5px] text-[#76857f]">Action: {inc.actionTaken}</p>
                     </div>
                   ))
                 )}
@@ -889,13 +889,13 @@ function DriverProfileView({
 
         <TabsContent value="docs" className="mt-3">
           <Card className="records-card">
-            <CardHeader><CardTitle className="text-[12px]">Driver documents &amp; contracts ({drvDocs.length})</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-[14px]">Driver documents &amp; contracts ({drvDocs.length})</CardTitle></CardHeader>
             <CardContent className="space-y-2">
               {drvDocs.length === 0 ? (
-                <p className="text-[10px] text-[#76857f]">No attached files yet. Add a licence or document above.</p>
+                <p className="text-[12px] text-[#76857f]">No attached files yet. Add a licence or document above.</p>
               ) : (
                 drvDocs.map((att) => (
-                  <div key={att.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                  <div key={att.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                     <div>
                       <button
                         type="button"
@@ -904,7 +904,7 @@ function DriverProfileView({
                       >
                         {att.fileName}
                       </button>
-                      <span className="block text-[9px] text-[#76857f]">
+                      <span className="block text-[11.5px] text-[#76857f]">
                         {att.category} · Ref {att.referenceNumber} · {att.fileFormat} ({att.fileSizeKb} KB) · Uploaded {att.uploadedAt}
                       </span>
                     </div>
@@ -912,13 +912,13 @@ function DriverProfileView({
                       <span className={cn('status-pill', att.verificationStatus === 'Verified' ? 'status-positive' : att.verificationStatus === 'Expired' ? 'status-negative' : 'status-warning')}>
                         <i />{att.verificationStatus}
                       </span>
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => setPreviewDoc(att)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => setPreviewDoc(att)}>
                         <Eye className="mr-1 h-3 w-3" /> Preview
                       </Button>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 px-2 text-[9px]"
+                        className="h-7 px-2 text-[11.5px]"
                         onClick={() => {
                           logAttachmentDownload(att.id)
                           triggerAttachmentDownload(att)
@@ -1004,7 +1004,7 @@ function DriverProfileView({
                 }}
               />
               {qFileMeta && (
-                <span className="mt-1 block text-[9px] text-[#176f5f]">
+                <span className="mt-1 block text-[11.5px] text-[#176f5f]">
                   Ready for preview: {qFileMeta.fileName} ({qFileMeta.fileSizeKb} KB)
                 </span>
               )}

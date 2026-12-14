@@ -57,6 +57,8 @@ export function AccessControl() {
     updateStaffMember,
     deleteStaffMember,
     updateStaffRole,
+    schoolName,
+    schoolCampuses,
   } = useSchoolOps()
 
   const canInvite = canCreateModule('Access control')
@@ -69,7 +71,7 @@ export function AccessControl() {
   const [inviteEmail, setInviteEmail] = useState('')
   const [invitePhone, setInvitePhone] = useState('')
   const [inviteDepartment, setInviteDepartment] = useState('Transport')
-  const [inviteBranch, setInviteBranch] = useState('Main Campus')
+  const [inviteBranch, setInviteBranch] = useState(schoolCampuses[0] ?? 'Main Campus')
   const [inviteRole, setInviteRole] = useState<UserRole>('Teacher')
 
   const [viewMember, setViewMember] = useState<StaffMember | null>(null)
@@ -81,7 +83,7 @@ export function AccessControl() {
   const [emEmail, setEmEmail] = useState('')
   const [emPhone, setEmPhone] = useState('')
   const [emDept, setEmDept] = useState('Transport')
-  const [emBranch, setEmBranch] = useState('Main Campus')
+  const [emBranch, setEmBranch] = useState(schoolCampuses[0] ?? 'Main Campus')
   const [emRole, setEmRole] = useState<UserRole>('Teacher')
   const [emStatus, setEmStatus] = useState<StaffMember['status']>('Active')
 
@@ -238,7 +240,7 @@ export function AccessControl() {
 
       <Card className="access-team-card">
         <CardHeader className="access-team-header">
-          <div><CardTitle>Team &amp; portal accounts</CardTitle><p>Assign roles across Mwangaza Academy.</p></div>
+          <div><CardTitle>Team &amp; portal accounts</CardTitle><p>Assign roles across {schoolName}.</p></div>
           <Badge variant="secondary">{staffMembers.length} accounts</Badge>
         </CardHeader>
         <CardContent className="access-team-content">
@@ -268,16 +270,16 @@ export function AccessControl() {
                 <Badge variant={member.status === 'Active' ? 'secondary' : 'outline'} className={member.status === 'Active' ? 'access-status-active' : 'access-status-invited'}>
                   {member.status}
                 </Badge>
-                <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => setViewMember(member)}>
+                <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => setViewMember(member)}>
                   <Eye className="mr-1 h-3 w-3" /> View
                 </Button>
                 {canEditAccess && (
-                  <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => openEditMember(member)}>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => openEditMember(member)}>
                     <Edit3 className="mr-1 h-3 w-3" /> Edit
                   </Button>
                 )}
                 {canDeleteAccess && (
-                  <Button size="sm" variant="outline" className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteMember(member)}>
+                  <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteMember(member)}>
                     <Trash2 className="h-3 w-3" />
                   </Button>
                 )}
@@ -329,8 +331,9 @@ export function AccessControl() {
               <Select value={inviteBranch} onValueChange={(value) => value && setInviteBranch(value)}>
                 <SelectTrigger id="invite-branch"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -352,13 +355,13 @@ export function AccessControl() {
             </DialogDescription>
           </DialogHeader>
           {viewMember && (
-            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-4 text-[11px]">
-              <div><span className="block text-[9px] text-[#76857f]">Email</span><strong>{viewMember.email}</strong></div>
-              <div><span className="block text-[9px] text-[#76857f]">Phone</span><strong>{viewMember.phone}</strong></div>
-              <div><span className="block text-[9px] text-[#76857f]">Department</span><strong>{viewMember.department}</strong></div>
-              <div><span className="block text-[9px] text-[#76857f]">Campus / branch</span><strong>{viewMember.branch}</strong></div>
-              <div><span className="block text-[9px] text-[#76857f]">System role</span><strong>{viewMember.role}</strong></div>
-              <div><span className="block text-[9px] text-[#76857f]">Account status</span><strong>{viewMember.status}</strong></div>
+            <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-4 text-[13px]">
+              <div><span className="block text-[11.5px] text-[#76857f]">Email</span><strong>{viewMember.email}</strong></div>
+              <div><span className="block text-[11.5px] text-[#76857f]">Phone</span><strong>{viewMember.phone}</strong></div>
+              <div><span className="block text-[11.5px] text-[#76857f]">Department</span><strong>{viewMember.department}</strong></div>
+              <div><span className="block text-[11.5px] text-[#76857f]">Campus / branch</span><strong>{viewMember.branch}</strong></div>
+              <div><span className="block text-[11.5px] text-[#76857f]">System role</span><strong>{viewMember.role}</strong></div>
+              <div><span className="block text-[11.5px] text-[#76857f]">Account status</span><strong>{viewMember.status}</strong></div>
             </div>
           )}
           <DialogFooter>
@@ -426,8 +429,9 @@ export function AccessControl() {
               <Select value={emBranch} onValueChange={(v) => v && setEmBranch(v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Main Campus">Main Campus</SelectItem>
-                  <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                  {schoolCampuses.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>

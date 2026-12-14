@@ -199,6 +199,10 @@ export interface Vehicle {
   assignedDriverId: string | null
   criticalDefectOpen: boolean
   speedLimitKmh: number
+  photoUrl?: string
+  markerImageUrl?: string
+  directionArrowUrl?: string
+  showDirectionArrow?: boolean
 }
 
 export interface RouteStop {
@@ -689,3 +693,35 @@ export interface ClassRegisterCorrection {
   createdAt: string
 }
 
+export type SaasPlan = 'Starter' | 'Growth' | 'Multi-Campus Network'
+
+export interface SchoolTenant {
+  id: string
+  code: string
+  name: string
+  city: string
+  country: string
+  plan: SaasPlan
+  campuses: string[]
+  seedMode: 'sample' | 'clean'
+  createdAt: string
+  ownerUserId: string
+  contactEmail: string
+  contactPhone?: string
+}
+
+export interface SaasUser {
+  id: string
+  fullName: string
+  email: string
+  password: string
+  role: UserRole
+  schoolIds: string[]
+  createdAt: string
+}
+
+export interface SaasSession {
+  userId: string
+  activeSchoolId: string
+  signedInAt: string
+}

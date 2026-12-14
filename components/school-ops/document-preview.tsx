@@ -220,7 +220,7 @@ function PdfCanvasViewer({
 
           if (doc.numPages > 1) {
             const label = document.createElement('div')
-            label.className = 'border-b border-[#eef2ef] bg-[#f7faf8] px-2.5 py-1 text-[9px] font-semibold text-[#66776f]'
+            label.className = 'border-b border-[#eef2ef] bg-[#f7faf8] px-2.5 py-1 text-[11.5px] font-semibold text-[#66776f]'
             label.textContent = `Page ${pageNum} of ${doc.numPages}`
             pageWrap.appendChild(label)
           }
@@ -261,7 +261,7 @@ function PdfCanvasViewer({
 
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d9e4de] bg-white px-3 py-1.5 text-[10px]">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#d9e4de] bg-white px-3 py-1.5 text-[12px]">
         <div className="flex items-center gap-2 text-[#52645e]">
           <FileText className="h-3.5 w-3.5 text-[#176f5f]" />
           <span className="font-semibold text-[#19332e]">{fileName}</span>
@@ -274,20 +274,20 @@ function PdfCanvasViewer({
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 px-1.5 text-[9px]"
+                className="h-7 px-1.5 text-[11.5px]"
                 disabled={currentPage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               >
                 <ChevronLeft className="h-3 w-3" />
               </Button>
-              <span className="px-1 text-[9px] font-medium text-[#52645e]">
+              <span className="px-1 text-[11.5px] font-medium text-[#52645e]">
                 {currentPage} / {numPages}
               </span>
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-6 px-1.5 text-[9px]"
+                className="h-7 px-1.5 text-[11.5px]"
                 disabled={currentPage >= numPages}
                 onClick={() => setCurrentPage((p) => Math.min(numPages, p + 1))}
               >
@@ -300,7 +300,7 @@ function PdfCanvasViewer({
               type="button"
               size="sm"
               variant="outline"
-              className="h-6 px-2 text-[9px]"
+              className="h-7 px-2 text-[11.5px]"
               onClick={() => setShowAllPages((v) => !v)}
             >
               {showAllPages ? 'Single page' : 'All pages'}
@@ -310,20 +310,20 @@ function PdfCanvasViewer({
             type="button"
             size="sm"
             variant="outline"
-            className="h-6 px-1.5 text-[9px]"
+            className="h-7 px-1.5 text-[11.5px]"
             aria-label="Zoom out"
             onClick={() => setZoom((z) => Math.max(0.6, Number((z - 0.15).toFixed(2))))}
           >
             <ZoomOut className="h-3 w-3" />
           </Button>
-          <span className="min-w-[36px] text-center text-[9px] font-semibold text-[#19332e]">
+          <span className="min-w-[36px] text-center text-[11.5px] font-semibold text-[#19332e]">
             {Math.round(zoom * 100)}%
           </span>
           <Button
             type="button"
             size="sm"
             variant="outline"
-            className="h-6 px-1.5 text-[9px]"
+            className="h-7 px-1.5 text-[11.5px]"
             aria-label="Zoom in"
             onClick={() => setZoom((z) => Math.min(2.2, Number((z + 0.15).toFixed(2))))}
           >
@@ -334,7 +334,7 @@ function PdfCanvasViewer({
 
       <div className="relative max-h-[440px] min-h-[240px] overflow-auto rounded-lg border border-[#d9e4de] bg-[#eef2ef] p-3">
         {loading && (
-          <div className="flex h-[220px] items-center justify-center gap-2 text-[11px] text-[#52645e]">
+          <div className="flex h-[220px] items-center justify-center gap-2 text-[13px] text-[#52645e]">
             <Loader2 className="h-4 w-4 animate-spin text-[#176f5f]" />
             Rendering PDF pages in browser canvas…
           </div>
@@ -342,10 +342,10 @@ function PdfCanvasViewer({
         {error && !loading && (
           <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-white p-6 text-center">
             <FileText className="h-8 w-8 text-[#a85e3d]" />
-            <strong className="text-[11px] text-[#19332e]">Could not render PDF inline</strong>
-            <p className="max-w-sm text-[10px] text-[#76857f]">{error}</p>
+            <strong className="text-[14.5px] text-[#19332e]">Could not render PDF inline</strong>
+            <p className="max-w-sm text-[12px] text-[#76857f]">{error}</p>
             {onDownload && (
-              <Button size="sm" variant="outline" className="mt-1 h-7 text-[10px]" onClick={onDownload}>
+              <Button size="sm" variant="outline" className="mt-1 h-7 text-[12px]" onClick={onDownload}>
                 <Download className="mr-1.5 h-3.5 w-3.5" /> Download PDF file
               </Button>
             )}
@@ -413,22 +413,22 @@ export function DocumentPreviewBody({
         : 'text-[#a85e3d] bg-[#f8eee8] border-[#e6ccb9]'
 
   return (
-    <div className="space-y-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[11px]">
+    <div className="space-y-3 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[13px]">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div>
-          <span className="text-[9px] text-[#76857f]">Category</span>
+          <span className="text-[11.5px] text-[#76857f]">Category</span>
           <div className="font-semibold text-[#19332e]">{doc.category}</div>
         </div>
         <div>
-          <span className="text-[9px] text-[#76857f]">Reference</span>
+          <span className="text-[11.5px] text-[#76857f]">Reference</span>
           <div className="font-mono font-semibold text-[#19332e]">{doc.referenceNumber}</div>
         </div>
         <div>
-          <span className="text-[9px] text-[#76857f]">Uploaded</span>
+          <span className="text-[11.5px] text-[#76857f]">Uploaded</span>
           <div className="text-[#19332e]">{doc.uploadedBy} ({doc.uploadedAt})</div>
         </div>
         <div>
-          <span className="text-[9px] text-[#76857f]">Verification</span>
+          <span className="text-[11.5px] text-[#76857f]">Verification</span>
           <div className="font-semibold text-[#19332e]">{doc.verificationStatus}</div>
         </div>
       </div>
@@ -452,7 +452,7 @@ export function DocumentPreviewBody({
             onDownload={onDownload ? () => onDownload(doc) : undefined}
           />
         ) : decodedText !== null ? (
-          <pre className="max-h-[380px] overflow-auto rounded-lg border border-[#d9e4de] bg-white p-3 font-mono text-[10px] text-[#19332e] whitespace-pre-wrap">
+          <pre className="max-h-[380px] overflow-auto rounded-lg border border-[#d9e4de] bg-white p-3 font-mono text-[12px] text-[#19332e] whitespace-pre-wrap">
             {decodedText}
           </pre>
         ) : (
@@ -462,12 +462,12 @@ export function DocumentPreviewBody({
             ) : (
               <FileText className="h-9 w-9 text-[#176f5f]" />
             )}
-            <strong className="text-[12px] text-[#19332e]">{doc.fileName}</strong>
-            <p className="max-w-md text-[10px] text-[#76857f]">
+            <strong className="text-[14px] text-[#19332e]">{doc.fileName}</strong>
+            <p className="max-w-md text-[12px] text-[#76857f]">
               {doc.fileFormat} file ({doc.fileSizeKb} KB) is attached and ready. Browser inline rendering is limited for {doc.fileFormat} files—download to open the full spreadsheet or document.
             </p>
             {onDownload && (
-              <Button size="sm" variant="outline" className="mt-1 h-7 text-[10px]" onClick={() => onDownload(doc)}>
+              <Button size="sm" variant="outline" className="mt-1 h-7 text-[12px]" onClick={() => onDownload(doc)}>
                 <Download className="mr-1.5 h-3.5 w-3.5" /> Download {doc.fileFormat}
               </Button>
             )}
@@ -488,13 +488,13 @@ export function DocumentPreviewBody({
                 )}
               </div>
               <div>
-                <div className="text-[8px] font-bold uppercase tracking-wider text-[#76857f]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#76857f]">
                   MWANGAZA ACADEMY · OFFICIAL DOCUMENT RECORD
                 </div>
-                <strong className="text-[13px] text-[#19332e]">{doc.title}</strong>
+                <strong className="text-[14.5px] text-[#19332e]">{doc.title}</strong>
               </div>
             </div>
-            <Badge variant="outline" className={cn('text-[9px]', statusTone)}>
+            <Badge variant="outline" className={cn('text-[11.5px]', statusTone)}>
               {doc.verificationStatus === 'Verified' ? (
                 <CheckCircle2 className="mr-1 h-3 w-3" />
               ) : (
@@ -504,22 +504,22 @@ export function DocumentPreviewBody({
             </Badge>
           </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-2.5 text-[10px] sm:grid-cols-3">
-            <div><span className="block text-[8px] uppercase text-[#89958f]">Linked entity</span><strong>{doc.entityLabel}</strong></div>
-            <div><span className="block text-[8px] uppercase text-[#89958f]">Reference number</span><strong className="font-mono">{doc.referenceNumber}</strong></div>
-            <div><span className="block text-[8px] uppercase text-[#89958f]">File format &amp; size</span><strong>{doc.fileFormat} · {doc.fileSizeKb} KB</strong></div>
-            <div><span className="block text-[8px] uppercase text-[#89958f]">Issue date</span><strong>{doc.issueDate}</strong></div>
-            <div><span className="block text-[8px] uppercase text-[#89958f]">Expiry date</span><strong>{doc.expiryDate ?? 'No expiry'}</strong></div>
-            <div><span className="block text-[8px] uppercase text-[#89958f]">Version</span><strong>v{doc.version}</strong></div>
+          <div className="mt-3 grid grid-cols-2 gap-2.5 text-[12px] sm:grid-cols-3">
+            <div><span className="block text-[11px] uppercase text-[#89958f]">Linked entity</span><strong>{doc.entityLabel}</strong></div>
+            <div><span className="block text-[11px] uppercase text-[#89958f]">Reference number</span><strong className="font-mono">{doc.referenceNumber}</strong></div>
+            <div><span className="block text-[11px] uppercase text-[#89958f]">File format &amp; size</span><strong>{doc.fileFormat} · {doc.fileSizeKb} KB</strong></div>
+            <div><span className="block text-[11px] uppercase text-[#89958f]">Issue date</span><strong>{doc.issueDate}</strong></div>
+            <div><span className="block text-[11px] uppercase text-[#89958f]">Expiry date</span><strong>{doc.expiryDate ?? 'No expiry'}</strong></div>
+            <div><span className="block text-[11px] uppercase text-[#89958f]">Version</span><strong>v{doc.version}</strong></div>
           </div>
 
           {doc.notes && (
-            <div className="mt-3 rounded-md bg-[#f7faf8] px-3 py-2 text-[10px] text-[#52645e]">
+            <div className="mt-3 rounded-md bg-[#f7faf8] px-3 py-2 text-[12px] text-[#52645e]">
               <strong>Notes:</strong> {doc.notes}
             </div>
           )}
 
-          <div className="mt-3 border-t border-dashed border-[#e6ece8] pt-2 text-[9px] text-[#76857f]">
+          <div className="mt-3 border-t border-dashed border-[#e6ece8] pt-2 text-[11.5px] text-[#76857f]">
             Sample seeded record. Upload or replace with a local PDF/image file to inspect the raw scanned document inline.
           </div>
         </div>

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
+import { GreenAlertsCard } from '@/components/school-ops/green-alerts-card'
 import { StudentPhotoAvatar, StudentQrCardDialog } from '@/components/school-ops/student-qr-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -252,7 +253,7 @@ export function ParentPortal() {
               }
             }}
           >
-            <SelectTrigger className="h-9 w-[240px] bg-white text-[11px]" aria-label="Switch guardian preview">
+            <SelectTrigger className="h-9 w-[240px] bg-white text-[13px]" aria-label="Switch guardian preview">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -281,7 +282,7 @@ export function ParentPortal() {
                 <KeyRound className="h-4 w-4" />
                 Account status: {guardian.accountStatus} · Activation required for live bus tracking
               </div>
-              <p className="text-[10px] text-[#6d5c46]">
+              <p className="text-[12px] text-[#6d5c46]">
                 Parents never receive plaintext passwords. Enter the 6-digit OTP from your single-use activation SMS/email
                 {pendingInvite ? ` (demo OTP: ${pendingInvite.otpCode})` : ''}.
               </p>
@@ -292,12 +293,12 @@ export function ParentPortal() {
                   value={otpInput}
                   onChange={(e) => setOtpInput(e.target.value)}
                   placeholder="Enter 6-digit OTP"
-                  className="h-8 w-36 bg-white font-mono text-[11px]"
+                  className="h-8 w-36 bg-white font-mono text-[12.5px]"
                 />
                 {pendingInvite.status === 'OTP Verified' ? (
                   <Button
                     size="sm"
-                    className="h-8 bg-[#176f5f] text-[10px] text-white hover:bg-[#135c4f]"
+                    className="h-8 bg-[#176f5f] text-[12px] text-white hover:bg-[#135c4f]"
                     onClick={() => {
                       activateParentAccount(pendingInvite.id)
                       toast.success('Parent portal activated! Live tracking and notifications unlocked.')
@@ -308,7 +309,7 @@ export function ParentPortal() {
                 ) : (
                   <Button
                     size="sm"
-                    className="h-8 bg-[#176f5f] text-[10px] text-white hover:bg-[#135c4f]"
+                    className="h-8 bg-[#176f5f] text-[12px] text-white hover:bg-[#135c4f]"
                     onClick={() => {
                       const res = verifyInvitationOtp(pendingInvite.id, otpInput)
                       if (!res.ok) {
@@ -331,11 +332,11 @@ export function ParentPortal() {
 
       {/* Linked Children Switcher */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5">
-        <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[#76857f]">
+        <span className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
           <Users className="h-3.5 w-3.5 text-[#176f5f]" /> My linked children ({linkedChildren.length}):
         </span>
         {linkedChildren.length === 0 ? (
-          <span className="text-[11px] text-[#bd5c4d]">
+          <span className="text-[12.5px] text-[#bd5c4d]">
             No approved children linked yet. Contact school admissions or check pending approval.
           </span>
         ) : (
@@ -346,7 +347,7 @@ export function ParentPortal() {
                 key={student.id}
                 onClick={() => setSelectedChildId(student.id)}
                 className={cn(
-                  'flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[11px] transition',
+                  'flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-[12.5px] transition',
                   active
                     ? 'border-[#176f5f] bg-[#e8f3ee] font-semibold text-[#176f5f]'
                     : 'border-[#e6ece8] bg-[#f8faf9] text-[#19332e] hover:bg-[#eef5f1]',
@@ -354,7 +355,7 @@ export function ParentPortal() {
               >
                 <StudentPhotoAvatar student={student} size="xs" />
                 <span>{student.fullName}</span>
-                <Badge variant="outline" className="text-[8px] font-normal">
+                <Badge variant="outline" className="text-[11px] font-normal">
                   {student.className} · {link.accessLevel}
                 </Badge>
               </button>
@@ -369,7 +370,7 @@ export function ParentPortal() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card className="records-card">
               <CardContent className="p-3.5">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+                <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                   1. Where is my child&apos;s bus now?
                 </div>
                 {liveGate.allowed && liveGate.gps ? (
@@ -378,7 +379,7 @@ export function ParentPortal() {
                       <Navigation className="h-3.5 w-3.5" />
                       {liveGate.gps.currentStopName ?? 'En route'}
                     </div>
-                    <p className="text-[10px] text-[#52645e]">
+                    <p className="text-[12px] text-[#52645e]">
                       Bus {liveGate.vehicle?.registrationNumber} · {liveGate.gps.currentSpeedKmh ?? 0} km/h · Updated {liveGate.gps.gpsTimestamp ?? liveGate.gps.lastUpdateAt}
                     </p>
                   </div>
@@ -387,7 +388,7 @@ export function ParentPortal() {
                     <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#8f5e3b]">
                       <Lock className="h-3.5 w-3.5" /> Live map gated
                     </div>
-                    <p className="text-[10px] text-[#76857f]">{liveGate.reason}</p>
+                    <p className="text-[12px] text-[#76857f]">{liveGate.reason}</p>
                   </div>
                 )}
               </CardContent>
@@ -395,7 +396,7 @@ export function ParentPortal() {
 
             <Card className="records-card">
               <CardContent className="p-3.5">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+                <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                   2. Boarded or arrived today?
                 </div>
                 <div className="mt-1.5 space-y-1">
@@ -408,7 +409,7 @@ export function ParentPortal() {
                         key={ev.id}
                         variant="outline"
                         className={cn(
-                          'text-[8px]',
+                          'text-[12.5px]',
                           ev.evidenceState === 'Missing evidence'
                             ? 'border-[#ebc8be] bg-[#fdf4f1] text-[#bd5c4d]'
                             : 'border-[#c8dfd3] bg-[#edf6f1] text-[#176f5f]',
@@ -424,7 +425,7 @@ export function ParentPortal() {
 
             <Card className="records-card">
               <CardContent className="p-3.5">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+                <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                   3. Stop &amp; scheduled pickup
                 </div>
                 <div className="mt-1.5 space-y-0.5">
@@ -432,7 +433,7 @@ export function ParentPortal() {
                     <MapPin className="h-3.5 w-3.5 text-[#176f5f]" />
                     {activeChild.pickupStop || activeChild.assignedStop}
                   </div>
-                  <p className="text-[10px] text-[#52645e]">
+                  <p className="text-[12px] text-[#52645e]">
                     Route {activeChild.routeCode} · Stop ETA {childStopInfo?.etaMorning ?? '06:30'} EAT
                   </p>
                 </div>
@@ -441,14 +442,14 @@ export function ParentPortal() {
 
             <Card className="records-card">
               <CardContent className="p-3.5">
-                <div className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+                <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                   4. What happened today?
                 </div>
                 <div className="mt-1.5 space-y-0.5">
                   <div className="text-[12px] font-bold text-[#19332e]">
                     {latestTodayEvent ? latestTodayEvent.evidenceState : 'No scan recorded yet'}
                   </div>
-                  <p className="text-[10px] text-[#52645e]">
+                  <p className="text-[12px] text-[#52645e]">
                     {latestTodayEvent
                       ? `${latestTodayEvent.eventType} via ${latestTodayEvent.method} (${latestTodayEvent.timestamp})`
                       : 'School transport will alert you when boarding begins.'}
@@ -482,8 +483,8 @@ export function ParentPortal() {
                       <Lock className="h-5 w-5" />
                     </div>
                     <h3 className="text-[14px] font-bold text-[#19332e]">Live Bus Location Locked</h3>
-                    <p className="max-w-lg text-[11px] text-[#52645e]">{liveGate.reason}</p>
-                    <div className="mt-2 flex flex-wrap justify-center gap-2 text-[9px] text-[#76857f]">
+                    <p className="max-w-lg text-[13px] text-[#52645e]">{liveGate.reason}</p>
+                    <div className="mt-2 flex flex-wrap justify-center gap-2 text-[11.5px] text-[#76857f]">
                       <Badge variant="outline">Account: {guardian.accountStatus}</Badge>
                       <Badge variant="outline">
                         Live Bus Permission: {activeLink?.permissions.canViewLiveBus ? 'Enabled' : 'Disabled'}
@@ -500,7 +501,7 @@ export function ParentPortal() {
               <Card className="records-card">
                 <CardHeader className="records-header">
                   <div>
-                    <CardTitle className="text-[13px]">Today&apos;s transport checkpoints · {activeChild.fullName}</CardTitle>
+                    <CardTitle className="text-[14.5px]">Today&apos;s transport checkpoints · {activeChild.fullName}</CardTitle>
                     <p>Boarding and arrival are verified independently via QR scan or fallback log.</p>
                   </div>
                   <div className="flex rounded-lg border border-[#e6ece8] bg-[#f4f7f5] p-0.5">
@@ -509,7 +510,7 @@ export function ParentPortal() {
                         key={p}
                         onClick={() => setHistoryPeriod(p)}
                         className={cn(
-                          'rounded-md px-2.5 py-1 text-[10px] font-medium transition',
+                          'rounded-md px-2.5 py-1 text-[12px] font-medium transition',
                           historyPeriod === p ? 'bg-white text-[#176f5f] shadow-xs' : 'text-[#76857f]',
                         )}
                       >
@@ -528,7 +529,7 @@ export function ParentPortal() {
                         <div
                           key={stage}
                           className={cn(
-                            'rounded-xl border p-3 text-[10px]',
+                            'rounded-xl border p-3 text-[12px]',
                             isMissing
                               ? 'border-[#ebc8be] bg-[#fdf4f1]'
                               : isVerified
@@ -537,10 +538,10 @@ export function ParentPortal() {
                           )}
                         >
                           <div className="font-bold text-[#19332e]">{idx + 1}. {stage}</div>
-                          <div className="mt-1 text-[11px] font-semibold text-[#176f5f]">
+                          <div className="mt-1 text-[13px] font-semibold text-[#176f5f]">
                             {ev ? ev.evidenceState : 'Awaiting scan'}
                           </div>
-                          <div className="mt-0.5 text-[9px] text-[#52645e]">
+                          <div className="mt-0.5 text-[11.5px] text-[#52645e]">
                             {ev ? `${ev.timestamp} EAT · ${ev.method}` : 'Not recorded yet'}
                           </div>
                         </div>
@@ -549,25 +550,25 @@ export function ParentPortal() {
                   </div>
 
                   <div className="space-y-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-[#76857f]">
+                    <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                       {historyPeriod} evidence log ({periodEvents.length})
                     </div>
                     {periodEvents.length === 0 ? (
-                      <p className="py-4 text-center text-[11px] text-[#76857f]">No stored events in this period.</p>
+                      <p className="py-4 text-center text-[13px] text-[#76857f]">No stored events in this period.</p>
                     ) : (
                       periodEvents.map((ev) => {
                         const b = vehicles.find((v) => v.id === ev.vehicleId)
                         return (
-                          <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5 text-[10px]">
+                          <div key={ev.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5 text-[12px]">
                             <div>
                               <strong className="text-[#19332e]">{ev.eventDate} · {ev.eventType}</strong>
-                              <div className="text-[9px] text-[#76857f]">
+                              <div className="text-[11.5px] text-[#76857f]">
                                 Bus {b?.registrationNumber ?? ev.vehicleId} · {ev.method}
                               </div>
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="font-mono text-[#52645e]">{ev.timestamp} EAT</span>
-                              <Badge variant="outline" className="text-[8px]">{ev.evidenceState}</Badge>
+                              <Badge variant="outline" className="text-[11px]">{ev.evidenceState}</Badge>
                             </div>
                           </div>
                         )
@@ -581,55 +582,28 @@ export function ParentPortal() {
             {/* Tab 3: Notifications & Preferences */}
             <TabsContent value="notifications" className="space-y-3">
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-                <Card className="records-card lg:col-span-7">
-                  <CardHeader>
-                    <CardTitle className="text-[13px]">Transport alerts for {activeChild.fullName}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {parentNotifications.length === 0 ? (
-                      <p className="py-6 text-center text-[11px] text-[#76857f]">No notifications for this student yet.</p>
-                    ) : (
-                      parentNotifications.map((log) => (
-                        <div key={log.id} className="flex items-start justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white p-3 text-[10px]">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-1.5">
-                              <Bell className="h-3.5 w-3.5 text-[#176f5f]" />
-                              <strong className="text-[#19332e]">{log.eventTitle}</strong>
-                              <Badge variant="outline" className="text-[8px]">{log.channel}</Badge>
-                            </div>
-                            <p className="text-[#52645e]">{log.message}</p>
-                            <div className="text-[8px] text-[#8a9690]">{log.sentAt} · {log.deliveryStatus}</div>
-                          </div>
-                          {log.acknowledged ? (
-                            <Badge variant="secondary" className="shrink-0 text-[8px]">Read</Badge>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 shrink-0 text-[9px]"
-                              onClick={() => {
-                                acknowledgeNotification(log.id)
-                                toast.success('Notification marked read.')
-                              }}
-                            >
-                              Acknowledge
-                            </Button>
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </CardContent>
-                </Card>
+                <div className="lg:col-span-7">
+                  <GreenAlertsCard
+                    compact
+                    title={`Transport alerts for ${activeChild.fullName}`}
+                    subtitle="Verified boarding, school arrival and route delay notifications"
+                    notifications={parentNotifications}
+                    onAcknowledgeNotification={acknowledgeNotification}
+                    maxItems={6}
+                    layoutIdPrefix="parent-alerts"
+                    emptyMessage="No transport notifications have been dispatched for this student yet."
+                  />
+                </div>
 
                 <Card className="records-card lg:col-span-5">
                   <CardHeader>
-                    <CardTitle className="text-[13px]">Alert channels &amp; language preferences</CardTitle>
+                    <CardTitle className="text-[14.5px]">Alert channels &amp; language preferences</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-[11px]">
+                  <CardContent className="space-y-3 text-[12.5px]">
                     <div>
-                      <label className="mb-1 block text-[10px] font-semibold text-[#52645e]">Preferred language</label>
+                      <label className="mb-1 block text-[12px] font-semibold text-[#52645e]">Preferred language</label>
                       <Select value={lang} onValueChange={(v) => setLang((v ?? 'English') as 'English' | 'Kiswahili')}>
-                        <SelectTrigger className="h-8 bg-white text-[11px]"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-8 bg-white text-[13px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="English">English</SelectItem>
                           <SelectItem value="Kiswahili">Kiswahili</SelectItem>
@@ -638,9 +612,9 @@ export function ParentPortal() {
                     </div>
 
                     <div>
-                      <label className="mb-1 block text-[10px] font-semibold text-[#52645e]">Notify before bus arrival at stop</label>
+                      <label className="mb-1 block text-[12px] font-semibold text-[#52645e]">Notify before bus arrival at stop</label>
                       <Select value={String(notifyMin)} onValueChange={(v) => setNotifyMin(Number(v ?? 10))}>
-                        <SelectTrigger className="h-8 bg-white text-[11px]"><SelectValue /></SelectTrigger>
+                        <SelectTrigger className="h-8 bg-white text-[13px]"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="5">5 minutes before</SelectItem>
                           <SelectItem value="10">10 minutes before</SelectItem>
@@ -651,7 +625,7 @@ export function ParentPortal() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <label className="block text-[10px] font-semibold text-[#52645e]">Notification channels</label>
+                      <label className="block text-[12px] font-semibold text-[#52645e]">Notification channels</label>
                       {CHANNELS.map((ch) => {
                         const checked = channels.includes(ch)
                         return (
@@ -668,7 +642,7 @@ export function ParentPortal() {
                       })}
                     </div>
 
-                    <Button className="w-full bg-[#176f5f] text-[11px] text-white hover:bg-[#135c4f]" onClick={handleSavePreferences}>
+                    <Button className="w-full bg-[#176f5f] text-[12.5px] text-white hover:bg-[#135c4f]" onClick={handleSavePreferences}>
                       Save parent preferences
                     </Button>
                   </CardContent>
@@ -681,9 +655,9 @@ export function ParentPortal() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                 <Card className="records-card lg:col-span-7">
                   <CardHeader>
-                    <CardTitle className="text-[13px]">Authorized pickup persons &amp; handover log</CardTitle>
+                    <CardTitle className="text-[14.5px]">Authorized pickup persons &amp; handover log</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-[10px]">
+                  <CardContent className="space-y-3 text-[12px]">
                     {childPickupAuths.length === 0 ? (
                       <p className="text-[#76857f]">No secondary pickup persons configured yet.</p>
                     ) : (
@@ -691,12 +665,12 @@ export function ParentPortal() {
                         {childPickupAuths.map((auth) => (
                           <div key={auth.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white p-3">
                             <div>
-                              <strong className="text-[11px] text-[#19332e]">{auth.personName} ({auth.relationship})</strong>
-                              <div className="text-[9px] text-[#76857f]">{auth.phone} · ID {auth.nationalIdOrBadge}</div>
+                              <strong className="text-[14.5px] text-[#19332e]">{auth.personName} ({auth.relationship})</strong>
+                              <div className="text-[11.5px] text-[#76857f]">{auth.phone} · ID {auth.nationalIdOrBadge}</div>
                             </div>
                             <div className="flex items-center gap-2">
-                              <Badge variant="outline" className="font-mono text-[9px]">PIN: {auth.verificationCode}</Badge>
-                              <Badge variant={auth.approvalStatus === 'Approved' ? 'secondary' : 'outline'} className="text-[8px]">
+                              <Badge variant="outline" className="font-mono text-[11.5px]">PIN: {auth.verificationCode}</Badge>
+                              <Badge variant={auth.approvalStatus === 'Approved' ? 'secondary' : 'outline'} className="text-[11px]">
                                 {auth.approvalStatus}
                               </Badge>
                             </div>
@@ -706,7 +680,7 @@ export function ParentPortal() {
                     )}
 
                     <div className="pt-2">
-                      <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-[#76857f]">
+                      <div className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                         Verified school/bus pickup handovers ({childHandovers.length})
                       </div>
                       {childHandovers.length === 0 ? (
@@ -717,11 +691,11 @@ export function ParentPortal() {
                             <div key={h.id} className="flex items-center justify-between rounded-lg border border-[#d6e7dd] bg-[#f5faf7] px-3 py-2">
                               <div>
                                 <strong className="text-[#19332e]">Collected by {h.collectedByName}</strong> ({h.relationship})
-                                <div className="text-[9px] text-[#52645e]">
+                                <div className="text-[11.5px] text-[#52645e]">
                                   {h.verificationMethod} · Verified by {h.verifiedByStaff}
                                 </div>
                               </div>
-                              <span className="font-mono text-[9px] text-[#176f5f]">{h.date} {h.timestamp}</span>
+                              <span className="font-mono text-[11.5px] text-[#176f5f]">{h.date} {h.timestamp}</span>
                             </div>
                           ))}
                         </div>
@@ -732,9 +706,9 @@ export function ParentPortal() {
 
                 <Card className="records-card lg:col-span-5">
                   <CardHeader>
-                    <CardTitle className="text-[13px]">Request a stop or pickup change</CardTitle>
+                    <CardTitle className="text-[14.5px]">Request a stop or pickup change</CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-3 text-[10px]">
+                  <CardContent className="space-y-3 text-[12px]">
                     <div className="rounded-lg border border-[#e8dec5] bg-[#fcfaf3] px-3 py-2 text-[#8f5e3b]">
                       Requests never modify live routes automatically — school Transport Manager approval is required.
                     </div>
@@ -742,7 +716,7 @@ export function ParentPortal() {
                       <div>
                         <label className="mb-1 block font-semibold text-[#52645e]">Request type</label>
                         <Select value={reqType} onValueChange={(v) => v && setReqType(v as ParentChangeRequest['type'])}>
-                          <SelectTrigger className="h-8 bg-white text-[10px]"><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="h-8 bg-white text-[12px]"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             <SelectItem value="Stop / pickup change">Stop / pickup change</SelectItem>
                             <SelectItem value="Add authorized pickup person">Add authorized pickup person</SelectItem>
@@ -756,7 +730,7 @@ export function ParentPortal() {
                           value={reqSummary}
                           onChange={(e) => setReqSummary(e.target.value)}
                           placeholder="e.g. Temporary pickup by uncle on Friday"
-                          className="h-8 text-[10px]"
+                          className="h-8 text-[12px]"
                         />
                       </div>
                       <div>
@@ -765,24 +739,24 @@ export function ParentPortal() {
                           value={reqDetails}
                           onChange={(e) => setReqDetails(e.target.value)}
                           placeholder="Full details for transport office review…"
-                          className="h-8 text-[10px]"
+                          className="h-8 text-[12px]"
                         />
                       </div>
-                      <Button type="submit" className="w-full bg-[#176f5f] text-[10px] text-white hover:bg-[#135c4f]">
+                      <Button type="submit" className="w-full bg-[#176f5f] text-[12px] text-white hover:bg-[#135c4f]">
                         Submit for school approval
                       </Button>
                     </form>
 
                     {myChangeRequests.length > 0 && (
                       <div className="space-y-1.5 pt-2">
-                        <div className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">My requests</div>
+                        <div className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">My requests</div>
                         {myChangeRequests.map((r) => (
                           <div key={r.id} className="rounded-lg border border-[#e6ece8] bg-white px-2.5 py-2">
                             <div className="flex items-center justify-between gap-2">
                               <strong className="text-[#19332e]">{r.summary}</strong>
-                              <Badge variant="outline" className="text-[8px]">{r.status}</Badge>
+                              <Badge variant="outline" className="text-[11px]">{r.status}</Badge>
                             </div>
-                            <div className="text-[9px] text-[#76857f]">{r.requestedDetails}</div>
+                            <div className="text-[11.5px] text-[#76857f]">{r.requestedDetails}</div>
                           </div>
                         ))}
                       </div>
@@ -797,11 +771,11 @@ export function ParentPortal() {
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Card className="records-card">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-[13px]">
+                    <CardTitle className="flex items-center gap-2 text-[14.5px]">
                       <Building2 className="h-4 w-4 text-[#176f5f]" /> School &amp; transport office contacts
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-2 text-[11px]">
+                  <CardContent className="space-y-2 text-[12.5px]">
                     <div className="flex items-center justify-between rounded-lg border border-[#e6ece8] px-3 py-2">
                       <span>Campus</span>
                       <strong>{activeChild.branch} · Mwangaza Academy</strong>
@@ -825,11 +799,11 @@ export function ParentPortal() {
 
                 <Card className="records-card">
                   <CardHeader>
-                    <CardTitle className="flex items-center gap-2 text-[13px]">
+                    <CardTitle className="flex items-center gap-2 text-[14.5px]">
                       <ShieldCheck className="h-4 w-4 text-[#176f5f]" /> Approved bus compliance badges
                     </CardTitle>
                   </CardHeader>
-                  <CardContent className="space-y-2 text-[10px]">
+                  <CardContent className="space-y-2 text-[12px]">
                     <p className="text-[#76857f]">
                       Parents see high-level verified compliance status only; private driver records, licence numbers and financial accounts remain restricted to school staff.
                     </p>
@@ -839,7 +813,7 @@ export function ParentPortal() {
                         <Badge
                           variant="outline"
                           className={cn(
-                            'text-[8px]',
+                            'text-[12.5px]',
                             doc.status === 'Verified'
                               ? 'border-[#c8dfd3] bg-[#edf6f1] text-[#176f5f]'
                               : 'border-[#ebc8be] bg-[#fdf4f1] text-[#bd5c4d]',

@@ -89,7 +89,7 @@ export function DataTable({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                  className="h-7 px-2 text-[12px] text-[#176f5f] hover:bg-[#e8f3ee]"
                   aria-label="View details"
                   onClick={() => onView(item)}
                 >
@@ -102,7 +102,7 @@ export function DataTable({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-[10px] text-[#31584e] hover:bg-[#edf3ef]"
+                  className="h-7 px-2 text-[12px] text-[#31584e] hover:bg-[#edf3ef]"
                   aria-label="Edit record"
                   onClick={() => onEdit?.(item)}
                 >
@@ -115,7 +115,7 @@ export function DataTable({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="h-7 px-2 text-[10px] text-[#bd5c4d] hover:bg-[#fdf3f0]"
+                  className="h-7 px-2 text-[12px] text-[#bd5c4d] hover:bg-[#fdf3f0]"
                   aria-label="Delete record"
                   onClick={() => onDelete?.(item)}
                 >

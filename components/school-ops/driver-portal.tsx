@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
+import { GreenAlertsCard } from '@/components/school-ops/green-alerts-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -37,6 +38,8 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
     toggleDriverAppGps,
     sendDriverGpsPing,
     reportDriverSafetyIncident,
+    acknowledgeNotification,
+    retryNotification,
   } = useSchoolOps()
 
   const driver = drivers.find((d) => d.id === activeDriverId) ?? drivers[0]
@@ -97,7 +100,7 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
         </div>
         <div className="welcome-actions">
           <Select value={driver?.id ?? 'drv-001'} onValueChange={(v) => v && setActiveDriverId(v)}>
-            <SelectTrigger className="h-9 w-[220px] bg-white text-[11px]" aria-label="Switch preview driver">
+            <SelectTrigger className="h-9 w-[220px] bg-white text-[13px]" aria-label="Switch preview driver">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -118,7 +121,7 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
 
       {/* Policy Restriction Banner */}
       {(busComp?.tripBlocked || (drvElig && !drvElig.eligible)) && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3.5 text-[11px] text-[#964231]">
+        <div className="flex items-start gap-2.5 rounded-xl border border-[#ebc8be] bg-[#fdf3f0] p-3.5 text-[13px] text-[#964231]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <div>
             <strong>Dispatch &amp; Trip Start Blocked:</strong>{' '}
@@ -146,7 +149,7 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
                   <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="outline" className="font-mono text-[9px]">{trp.routeCode}</Badge>
+                        <Badge variant="outline" className="font-mono text-[11.5px]">{trp.routeCode}</Badge>
                         <span
                           className={cn(
                             'status-pill',
@@ -160,8 +163,8 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
                           <i />{trp.status}
                         </span>
                       </div>
-                      <strong className="mt-1 block text-[13px] text-[#19332e]">{trp.name}</strong>
-                      <div className="text-[10px] text-[#52645e]">
+                      <strong className="mt-1 block text-[14.5px] text-[#19332e]">{trp.name}</strong>
+                      <div className="text-[12px] text-[#52645e]">
                         Departure {trp.scheduledDeparture} EAT · {myRiders.length} assigned students · Attendant: {trp.attendantName}
                       </div>
                     </div>
@@ -192,21 +195,21 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
 
             <Card className="records-card lg:col-span-5">
               <CardHeader className="pb-2">
-                <CardTitle className="text-[12px]">Ordered route stops ({route?.code ?? '—'})</CardTitle>
+                <CardTitle className="text-[14px]">Ordered route stops ({route?.code ?? '—'})</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1.5">
                 {route ? (
                   route.stops.map((st) => (
-                    <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#eff3f0] bg-[#fafcfb] px-3 py-2 text-[10px]">
+                    <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#eff3f0] bg-[#fafcfb] px-3 py-2 text-[12px]">
                       <div>
                         <strong>{st.order}. {st.name}</strong>
-                        {st.zone && <div className="text-[8px] text-[#76857f]">{st.zone}</div>}
+                        {st.zone && <div className="text-[13px] text-[#76857f]">{st.zone}</div>}
                       </div>
-                      <span className="font-mono text-[9px] text-[#176f5f]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
+                      <span className="font-mono text-[11.5px] text-[#176f5f]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
                     </div>
                   ))
                 ) : (
-                  <p className="text-[10px] text-[#76857f]">No route currently assigned.</p>
+                  <p className="text-[12px] text-[#76857f]">No route currently assigned.</p>
                 )}
               </CardContent>
             </Card>
@@ -219,28 +222,28 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
             <Card className="records-card">
               <CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-3">
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Assigned Vehicle</span>
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Assigned Vehicle</span>
                   <div className="mt-1 text-[16px] font-bold text-[#19332e]">{bus.registrationNumber}</div>
-                  <div className="text-[10px] text-[#52645e]">{bus.fleetNumber} · {bus.make} {bus.model} ({bus.year})</div>
-                  <div className="mt-1 text-[10px] text-[#76857f]">Seats: {bus.seatingCapacity} · Speed limit: {bus.speedLimitKmh} km/h</div>
+                  <div className="text-[12px] text-[#52645e]">{bus.fleetNumber} · {bus.make} {bus.model} ({bus.year})</div>
+                  <div className="mt-1 text-[12px] text-[#76857f]">Seats: {bus.seatingCapacity} · Speed limit: {bus.speedLimitKmh} km/h</div>
                 </div>
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Legal &amp; Safety Clearance</span>
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Legal &amp; Safety Clearance</span>
                   <div className="mt-1 text-[13px] font-bold text-[#176f5f]">{busComp?.overallStatus}</div>
-                  <div className="text-[10px] text-[#52645e]">
+                  <div className="text-[12px] text-[#52645e]">
                     {busComp?.verifiedValidCount}/{busComp?.requiredCount} mandatory docs verified
                   </div>
-                  <div className="text-[10px] text-[#76857f]">Operational status: {bus.status}</div>
+                  <div className="text-[12px] text-[#76857f]">Operational status: {bus.status}</div>
                 </div>
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-[#76857f]">Driver Licence Status</span>
+                  <span className="text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">Driver Licence Status</span>
                   <div className="mt-1 text-[13px] font-bold text-[#19332e]">{drvElig?.licenceStatus}</div>
-                  <div className="text-[10px] text-[#52645e]">Safety score: {driver?.safetyScore}/100 · Punctuality {driver?.punctualityPct}%</div>
+                  <div className="text-[12px] text-[#52645e]">Safety score: {driver?.safetyScore}/100 · Punctuality {driver?.punctualityPct}%</div>
                 </div>
               </CardContent>
             </Card>
           ) : (
-            <Card className="records-card"><CardContent className="p-4 text-[11px] text-[#76857f]">No bus assigned to this driver.</CardContent></Card>
+            <Card className="records-card"><CardContent className="p-4 text-[12.5px] text-[#76857f]">No bus assigned to this driver.</CardContent></Card>
           )}
         </TabsContent>
 
@@ -248,14 +251,14 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
         <TabsContent value="inspection" className="mt-3">
           <Card className="records-card">
             <CardHeader className="pb-2">
-              <CardTitle className="text-[13px]">Daily pre-trip safety sign-off</CardTitle>
-              <p className="text-[10px] text-[#76857f]">
+              <CardTitle className="text-[14.5px]">Daily pre-trip safety sign-off</CardTitle>
+              <p className="text-[12px] text-[#76857f]">
                 Must pass before starting today&apos;s morning or afternoon trip. Reporting a defect locks dispatch until cleared by Maintenance.
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
               {todayInspection && (
-                <div className="rounded-xl border border-[#d6e7dd] bg-[#f4faf6] px-3.5 py-2.5 text-[10px] text-[#176f5f]">
+                <div className="rounded-xl border border-[#d6e7dd] bg-[#f4faf6] px-3.5 py-2.5 text-[12px] text-[#176f5f]">
                   <CheckCircle2 className="mr-1.5 inline h-4 w-4" />
                   Latest inspection today ({todayInspection.time}): <strong>{todayInspection.result}</strong> ({todayInspection.passedItems}/{todayInspection.totalItems} checks passed)
                 </div>
@@ -319,16 +322,16 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
                         <Smartphone className="h-5 w-5" />
                       </div>
                       <div>
-                        <strong className="text-[12px] text-[#19332e]">
+                        <strong className="text-[14px] text-[#19332e]">
                           Driver Mobile App GPS Fallback / Broadcast ({gps?.source ?? 'Driver mobile app'})
                         </strong>
-                        <p className="text-[10px] text-[#76857f]">
+                        <p className="text-[12px] text-[#76857f]">
                           Broadcasts authenticated driver device coordinates + speed during active trips when a dedicated GPS tracker is offline or uninstalled.
                         </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-semibold text-[#176f5f]">
+                      <span className="text-[12px] font-semibold text-[#176f5f]">
                         {gps?.driverGpsActive ? 'Broadcasting live' : 'Paused'}
                       </span>
                       <Switch
@@ -383,8 +386,8 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
         <TabsContent value="incident" className="mt-3">
           <Card className="records-card">
             <CardHeader className="pb-2">
-              <CardTitle className="text-[13px]">Report road breakdown, delay or safety incident</CardTitle>
-              <p className="text-[10px] text-[#76857f]">
+              <CardTitle className="text-[14.5px]">Report road breakdown, delay or safety incident</CardTitle>
+              <p className="text-[12px] text-[#76857f]">
                 Immediately notifies Transport Manager and Maintenance Officer with bus plate, location and optional safety hold.
               </p>
             </CardHeader>
@@ -403,7 +406,7 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
                 </div>
                 <div className="record-form-field">
                   <label>Place bus on immediate safety restriction?</label>
-                  <div className="flex items-center gap-2 pt-2 text-[10px]">
+                  <div className="flex items-center gap-2 pt-2 text-[12px]">
                     <Switch checked={restrictBus} onCheckedChange={setRestrictBus} />
                     <span>{restrictBus ? 'Yes — hold bus immediately' : 'No — advisory log only'}</span>
                   </div>
@@ -443,18 +446,18 @@ export function DriverPortal({ onOpenBusAttendance }: { onOpenBusAttendance?: ()
         </TabsContent>
 
         {/* TAB 6: NOTIFICATIONS */}
-        <TabsContent value="notices" className="mt-3 space-y-2">
-          {notificationLogs.slice(0, 6).map((log) => (
-            <Card key={log.id} className="records-card">
-              <CardContent className="flex items-center justify-between gap-2 p-3 text-[10px]">
-                <div>
-                  <strong className="text-[#19332e]">{log.eventTitle}</strong>
-                  <div className="text-[#52645e]">{log.message}</div>
-                </div>
-                <span className="shrink-0 text-[9px] text-[#8a9690]">{log.sentAt}</span>
-              </CardContent>
-            </Card>
-          ))}
+        <TabsContent value="notices" className="mt-3">
+          <GreenAlertsCard
+            compact
+            title="Driver dispatch & safety notices"
+            subtitle="Live operational messages and delivery alerts for your assigned bus"
+            notifications={notificationLogs}
+            onAcknowledgeNotification={acknowledgeNotification}
+            onRetryNotification={retryNotification}
+            maxItems={6}
+            layoutIdPrefix="driver-alerts"
+            emptyMessage="No driver dispatch notices are active right now."
+          />
         </TabsContent>
       </Tabs>
     </div>

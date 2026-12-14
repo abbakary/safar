@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import { toast } from 'sonner'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
+import { GreenAlertsCard } from '@/components/school-ops/green-alerts-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -83,6 +84,9 @@ export function OverviewAnalytics({
     repairs,
     inventory,
     speedEvents,
+    notificationLogs,
+    acknowledgeNotification,
+    retryNotification,
     getBusCompliance,
     getBusFinancials,
     getDriverEligibility,
@@ -397,11 +401,11 @@ export function OverviewAnalytics({
   return (
     <div className="space-y-4">
       {hasActiveFilter && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cde0d6] bg-[#eef6f2] px-3.5 py-2 text-[10px] text-[#124c42]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#cde0d6] bg-[#eef6f2] px-3.5 py-2 text-[12px] text-[#124c42]">
           <span>
             Showing filtered analytics for <strong>{activeBranch}</strong> · <strong>{routeFilter}</strong> · <strong>{busStatusFilter}</strong> ({filteredBuses.length} buses, {filteredStudents.length} students)
           </span>
-          <Button size="sm" variant="outline" className="h-6 bg-white px-2 text-[9px]" onClick={onClearFilters}>
+          <Button size="sm" variant="outline" className="h-7 bg-white px-2 text-[11.5px]" onClick={onClearFilters}>
             Reset filters
           </Button>
         </div>
@@ -435,15 +439,15 @@ export function OverviewAnalytics({
         <Card className="records-card border-l-4 border-l-[#176f5f]">
           <CardContent className="flex items-start justify-between gap-3 p-3.5">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#176f5f]">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#176f5f]">
                 <Fuel className="h-3.5 w-3.5" /> Cost &amp; Fuel Watch
               </div>
-              <strong className="block truncate text-[12px] text-[#19332e]">
+              <strong className="block truncate text-[14px] text-[#19332e]">
                 {topCostBus
                   ? `${topCostBus.vehicle.registrationNumber} leads spend at ${formatTzs(topCostBus.fin.yearTzs)}`
                   : 'No vehicle spend logged'}
               </strong>
-              <p className="text-[10px] text-[#52645e]">
+              <p className="text-[12px] text-[#52645e]">
                 {topCostBus
                   ? `${topCostBus.fin.kmPerLitre || '—'} km/L efficiency · ${formatTzs(pendingApprovalTzs)} pending finance review`
                   : 'Add fuel or maintenance entries to track efficiency.'}
@@ -452,7 +456,7 @@ export function OverviewAnalytics({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 text-[9px]"
+              className="h-7 shrink-0 text-[11.5px]"
               onClick={() => (topCostBus ? onOpenBus(topCostBus.vehicle.id) : onNavigate('Fuel & costs'))}
             >
               Inspect
@@ -463,20 +467,20 @@ export function OverviewAnalytics({
         <Card className="records-card border-l-4 border-l-[#bd5c4d]">
           <CardContent className="flex items-start justify-between gap-3 p-3.5">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#bd5c4d]">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#bd5c4d]">
                 <Wrench className="h-3.5 w-3.5" /> Dispatch &amp; Parts Blockers
               </div>
-              <strong className="block truncate text-[12px] text-[#19332e]">
+              <strong className="block truncate text-[14px] text-[#19332e]">
                 {restrictedCount + maintenanceCount} bus(es) restricted · {lowStockParts.length} low-stock SKU(s)
               </strong>
-              <p className="text-[10px] text-[#52645e]">
+              <p className="text-[12px] text-[#52645e]">
                 {eligibleDrivers.total - eligibleDrivers.eligible} driver(s) blocked by licence/training · {openRepairs.length} workshop job(s) open
               </p>
             </div>
             <Button
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 text-[9px]"
+              className="h-7 shrink-0 text-[11.5px]"
               onClick={() => onNavigate(lowStockParts.length > 0 && restrictedCount === 0 ? 'Inventory' : 'Fleet')}
             >
               Resolve
@@ -487,13 +491,13 @@ export function OverviewAnalytics({
         <Card className="records-card border-l-4 border-l-[#bb7250]">
           <CardContent className="flex items-start justify-between gap-3 p-3.5">
             <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider text-[#a85e3d]">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#a85e3d]">
                 <ShieldAlert className="h-3.5 w-3.5" /> Custody &amp; Road Safety
               </div>
-              <strong className="block truncate text-[12px] text-[#19332e]">
+              <strong className="block truncate text-[14px] text-[#19332e]">
                 {missingTodayCount} missing arrival(s) · {unackSpeedAlerts.length} speed alert(s)
               </strong>
-              <p className="text-[10px] text-[#52645e]">
+              <p className="text-[12px] text-[#52645e]">
                 {missingStudentSample
                   ? `${missingStudentSample.fullName} requires custody verification today`
                   : `${manualTodayCount} manual fallback entry/entries pending supervisor check`}
@@ -502,7 +506,7 @@ export function OverviewAnalytics({
             <Button
               size="sm"
               variant="outline"
-              className="h-7 shrink-0 text-[9px]"
+              className="h-7 shrink-0 text-[11.5px]"
               onClick={() => {
                 if (missingStudentSample) {
                   onOpenStudent(missingStudentSample.id)
@@ -541,9 +545,9 @@ export function OverviewAnalytics({
             <CardContent className="space-y-3 pt-3">
               {stageFunnel.map((st) => (
                 <div key={st.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-[10px]">
+                  <div className="flex items-center justify-between text-[12px]">
                     <span className="font-medium text-[#19332e]">{st.key}</span>
-                    <div className="flex items-center gap-2 text-[9px]">
+                    <div className="flex items-center gap-2 text-[11.5px]">
                       <span className="font-semibold text-[#176f5f]">{st.verified} verified</span>
                       {st.manual > 0 && <span className="text-[#a85e3d]">{st.manual} manual</span>}
                       {st.missing > 0 && <span className="font-semibold text-[#bd5c4d]">{st.missing} missing</span>}
@@ -554,9 +558,9 @@ export function OverviewAnalytics({
                 </div>
               ))}
               <Separator />
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
                 <span className="text-[#76857f]">QR scan compliance across logged events</span>
-                <Button variant="outline" size="sm" className="h-7 text-[9px]" onClick={() => onNavigate('Bus attendance')}>
+                <Button variant="outline" size="sm" className="h-7 text-[11.5px]" onClick={() => onNavigate('Bus attendance')}>
                   Open QR &amp; trip capture <ArrowRight className="ml-1 h-3 w-3" />
                 </Button>
               </div>
@@ -569,7 +573,7 @@ export function OverviewAnalytics({
                 <CardTitle>Fleet readiness &amp; telematics</CardTitle>
                 <p>Compliance clearance across {filteredBuses.length} scoped vehicle(s)</p>
               </div>
-              <Badge variant="outline" className="text-[9px] text-[#176f5f]">
+              <Badge variant="outline" className="text-[11.5px] text-[#176f5f]">
                 <Radio className="mr-1 h-3 w-3" /> {gpsConnectedCount}/{filteredBuses.length} GPS
               </Badge>
             </CardHeader>
@@ -579,8 +583,8 @@ export function OverviewAnalytics({
                   <ResponsiveContainer width="100%" height={115} minWidth={0}>
                     <BarChart data={fleetReadinessData} layout="vertical" margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
                       <XAxis type="number" hide allowDecimals={false} />
-                      <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} width={75} />
-                      <ChartTooltip cursor={false} contentStyle={{ borderRadius: 10, borderColor: 'var(--border)', background: 'var(--card)', fontSize: 11 }} />
+                      <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} width={75} />
+                      <ChartTooltip cursor={false} contentStyle={{ borderRadius: 10, borderColor: 'var(--border)', background: 'var(--card)', fontSize: 12.5 }} />
                       <Bar dataKey="value" radius={[0, 5, 5, 0]} barSize={14}>
                         {fleetReadinessData.map((entry) => (
                           <Cell key={entry.name} fill={entry.fill} />
@@ -608,25 +612,25 @@ export function OverviewAnalytics({
               <CardTitle>Operating cost &amp; vehicle efficiency analysis</CardTitle>
               <p>Spend by category and per-bus budget &amp; fuel consumption</p>
             </div>
-            <Button variant="ghost" size="sm" className="h-7 text-[9px]" onClick={() => onNavigate('Fuel & costs')}>
+            <Button variant="ghost" size="sm" className="h-7 text-[11.5px]" onClick={() => onNavigate('Fuel & costs')}>
               Full ledger <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
           <CardContent className="space-y-4 pt-3">
             <div className="h-[175px] w-full">
               {expenseByCategory.length === 0 ? (
-                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#dce5df] text-[10px] text-[#76857f]">
+                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#dce5df] text-[12px] text-[#76857f]">
                   No expenses recorded for current filter selection.
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={expenseByCategory} margin={{ top: 8, right: 10, left: -8, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
-                    <XAxis dataKey="category" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} tickFormatter={formatCompactTzs} />
+                    <XAxis dataKey="category" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} tickFormatter={formatCompactTzs} />
                     <ChartTooltip
                       cursor={{ fill: '#f3f7f4' }}
-                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--card)', fontSize: 11 }}
+                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--card)', fontSize: 12.5 }}
                       formatter={(val: unknown) => [formatTzs(Number(val) || 0), 'Spend']}
                     />
                     <Bar dataKey="amount" radius={[6, 6, 0, 0]} barSize={26} fill="#176f5f" />
@@ -636,7 +640,7 @@ export function OverviewAnalytics({
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+              <div className="flex items-center justify-between text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                 <span>Per-vehicle spend &amp; fuel efficiency</span>
                 <span>Click bus to inspect</span>
               </div>
@@ -649,20 +653,20 @@ export function OverviewAnalytics({
                     key={vehicle.id}
                     type="button"
                     onClick={() => onOpenBus(vehicle.id)}
-                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-left text-[10px] transition hover:border-[#b6cec2] hover:bg-[#f5faf7]"
+                    className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-left text-[12px] transition hover:border-[#b6cec2] hover:bg-[#f5faf7]"
                   >
                     <div className="min-w-0">
                       <strong className="text-[#19332e]">{vehicle.registrationNumber}</strong>
-                      <span className="ml-1.5 text-[9px] text-[#76857f]">
+                      <span className="ml-1.5 text-[11.5px] text-[#76857f]">
                         {vehicle.fleetNumber} · {vehicle.assignedRouteCode ?? 'Unassigned'}
                       </span>
-                      <div className="mt-0.5 text-[9px] text-[#52645e]">
+                      <div className="mt-0.5 text-[11.5px] text-[#52645e]">
                         {fin.kmPerLitre ? `${fin.kmPerLitre} km/L` : 'No fuel log'} · {fin.costPerKmTzs ? `${formatTzs(fin.costPerKmTzs)}/km` : '—'}
                       </div>
                     </div>
                     <div className="text-right">
-                      <strong className="block text-[11px] text-[#19332e]">{formatTzs(fin.yearTzs)}</strong>
-                      <span className={cn('text-[8px] font-semibold', budgetPct >= 85 ? 'text-[#bd5c4d]' : 'text-[#176f5f]')}>
+                      <strong className="block text-[14.5px] text-[#19332e]">{formatTzs(fin.yearTzs)}</strong>
+                      <span className={cn('text-[12.5px] font-semibold', budgetPct >= 85 ? 'text-[#bd5c4d]' : 'text-[#176f5f]')}>
                         {budgetPct}% of monthly budget
                       </span>
                     </div>
@@ -680,25 +684,25 @@ export function OverviewAnalytics({
               <CardTitle>Route capacity, ridership &amp; evidence health</CardTitle>
               <p>Assigned students vs bus seat capacity across active routes</p>
             </div>
-            <Button variant="ghost" size="sm" className="h-7 text-[9px]" onClick={() => onNavigate('Transport assignment')}>
+            <Button variant="ghost" size="sm" className="h-7 text-[11.5px]" onClick={() => onNavigate('Transport assignment')}>
               Routes <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
           <CardContent className="space-y-4 pt-3">
             <div className="h-[175px] w-full">
               {routeAnalytics.length === 0 ? (
-                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#dce5df] text-[10px] text-[#76857f]">
+                <div className="flex h-full items-center justify-center rounded-lg border border-dashed border-[#dce5df] text-[12px] text-[#76857f]">
                   No routes match the selected filters.
                 </div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={routeAnalytics} margin={{ top: 8, right: 10, left: -14, bottom: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
-                    <XAxis dataKey="code" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} allowDecimals={false} />
+                    <XAxis dataKey="code" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} allowDecimals={false} />
                     <ChartTooltip
                       cursor={{ fill: '#f3f7f4' }}
-                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--card)', fontSize: 11 }}
+                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 10, background: 'var(--card)', fontSize: 12.5 }}
                     />
                     <Bar dataKey="students" name="Assigned students" fill="#176f5f" radius={[5, 5, 0, 0]} barSize={16} />
                     <Bar dataKey="capacity" name="Seat capacity" fill="#c7dbd1" radius={[5, 5, 0, 0]} barSize={16} />
@@ -708,21 +712,21 @@ export function OverviewAnalytics({
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider text-[#76857f]">
+              <div className="flex items-center justify-between text-[11.5px] font-bold uppercase tracking-wider text-[#76857f]">
                 <span>Route load &amp; daily scan accuracy</span>
                 <span>Assigned / Capacity</span>
               </div>
               {routeAnalytics.slice(0, 4).map((r) => (
                 <div
                   key={r.code}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-[10px]"
+                  className="flex items-center justify-between gap-3 rounded-lg border border-[#e6ece8] bg-white px-3 py-2 text-[12px]"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <RouteIcon className="h-3 w-3 shrink-0 text-[#176f5f]" />
                       <strong className="truncate text-[#19332e]">{r.code} · {r.name}</strong>
                     </div>
-                    <div className="mt-0.5 text-[9px] text-[#76857f]">
+                    <div className="mt-0.5 text-[11.5px] text-[#76857f]">
                       Bus {r.busPlate} · {r.distanceKm} km · Evidence {r.evidencePct}% verified
                     </div>
                   </div>
@@ -731,7 +735,7 @@ export function OverviewAnalytics({
                     <Badge
                       variant="outline"
                       className={cn(
-                        'text-[8px]',
+                        'text-[12.5px]',
                         r.utilizationPct > 100
                           ? 'border-[#ebc8be] bg-[#fdf3f0] text-[#bd5c4d]'
                           : r.utilizationPct >= 80
@@ -749,43 +753,20 @@ export function OverviewAnalytics({
         </Card>
       </div>
 
-      {/* Bottom Grid: Alerts Requiring Attention + Trend & Governance Scorecard */}
+      {/* Bottom Grid: Animated Green Alerts & Notifications Card + Trend & Governance Scorecard */}
       <div className="lower-grid">
-        <Card className="attention-card">
-          <CardHeader className="section-card-header">
-            <div>
-              <div className="title-with-icon">
-                <span className="section-icon coral"><ShieldAlert /></span>
-                <CardTitle>Alerts requiring attention</CardTitle>
-                <Badge variant="secondary" className="attention-count">{attentionAlerts.length}</Badge>
-              </div>
-              <p>Real compliance, safety, speed and evidence exceptions</p>
-            </div>
-            <Button variant="ghost" size="sm" onClick={() => onNavigate('Notifications')}>
-              View all <ArrowRight data-icon="inline-end" />
-            </Button>
-          </CardHeader>
-          <CardContent className="task-list">
-            {attentionAlerts.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-lg border border-[#d6e4dc] bg-[#f4f9f6] p-3 text-[11px] text-[#176f5f]">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>All vehicles, drivers and attendance evidence checks are currently clear.</span>
-              </div>
-            ) : (
-              attentionAlerts.map((task) => (
-                <button className="task-row" key={task.id} onClick={task.onClick}>
-                  <span className={`task-icon ${task.color}`}><ShieldAlert /></span>
-                  <span className="task-main">
-                    <strong>{task.title}</strong>
-                    <small>{task.detail}</small>
-                  </span>
-                  <Badge variant="outline" className="text-[8px]">{task.badge}</Badge>
-                  <ChevronRight className="task-arrow" />
-                </button>
-              ))
-            )}
-          </CardContent>
-        </Card>
+        <GreenAlertsCard
+          compact
+          title="Alerts & live notifications"
+          subtitle="Real compliance, safety, speed, custody and delivery updates"
+          alerts={attentionAlerts}
+          notifications={notificationLogs}
+          onAcknowledgeNotification={acknowledgeNotification}
+          onRetryNotification={retryNotification}
+          onOpenNotificationsCenter={() => onNavigate('Notifications')}
+          maxItems={6}
+          layoutIdPrefix="overview-alerts"
+        />
 
         <div className="flex flex-col gap-3">
           <Card className="chart-card attendance-chart">
@@ -819,10 +800,10 @@ export function OverviewAnalytics({
                       </linearGradient>
                     </defs>
                     <CartesianGrid vertical={false} stroke="var(--chart-grid)" strokeDasharray="3 4" />
-                    <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} dy={8} />
-                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 10 }} tickFormatter={(value) => `${value}%`} domain={[50, 100]} />
+                    <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} dy={8} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 11.5 }} tickFormatter={(value) => `${value}%`} domain={[50, 100]} />
                     <ChartTooltip
-                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', color: 'var(--foreground)', fontSize: 11 }}
+                      contentStyle={{ border: '1px solid var(--border)', borderRadius: 12, background: 'var(--card)', color: 'var(--foreground)', fontSize: 12.5 }}
                       formatter={(value: unknown, name: unknown) => [`${value}%`, name === 'verified' ? 'Verified scans' : 'Manual / missing']}
                     />
                     <Area type="monotone" dataKey="verified" stroke="var(--chart-green)" strokeWidth={2.5} fill="url(#presentFill)" activeDot={{ r: 5, fill: 'var(--chart-green)', stroke: 'var(--card)', strokeWidth: 3 }} />
@@ -836,11 +817,11 @@ export function OverviewAnalytics({
           <Card className="records-card">
             <CardHeader className="pb-2 pt-3.5">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-[12px]">Governance &amp; workshop health scorecard</CardTitle>
+                <CardTitle className="text-[14px]">Governance &amp; workshop health scorecard</CardTitle>
                 <TrendingUp className="h-4 w-4 text-[#176f5f]" />
               </div>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-2.5 pb-4 text-[10px]">
+            <CardContent className="grid grid-cols-2 gap-2.5 pb-4 text-[12px]">
               <button
                 type="button"
                 onClick={() => onNavigate('Documents')}
@@ -851,7 +832,7 @@ export function OverviewAnalytics({
                   <strong className="text-[#176f5f]">{legalHealthPct}%</strong>
                 </div>
                 <Progress value={legalHealthPct} className="mt-1.5 h-1.5" />
-                <span className="mt-1 block text-[8px] text-[#89958f]">
+                <span className="mt-1 block text-[11px] text-[#89958f]">
                   {verifiedLegalCount}/{filteredLegalDocs.length} verified &amp; current
                 </span>
               </button>
@@ -866,7 +847,7 @@ export function OverviewAnalytics({
                   <strong className="text-[#176f5f]">{eligibleDrivers.pct}%</strong>
                 </div>
                 <Progress value={eligibleDrivers.pct} className="mt-1.5 h-1.5" />
-                <span className="mt-1 block text-[8px] text-[#89958f]">
+                <span className="mt-1 block text-[11px] text-[#89958f]">
                   {eligibleDrivers.eligible}/{eligibleDrivers.total} cleared to drive
                 </span>
               </button>
@@ -881,7 +862,7 @@ export function OverviewAnalytics({
                   <strong className="text-[#176f5f]">{inspectionPassPct}%</strong>
                 </div>
                 <Progress value={inspectionPassPct} className="mt-1.5 h-1.5" />
-                <span className="mt-1 block text-[8px] text-[#89958f]">
+                <span className="mt-1 block text-[11px] text-[#89958f]">
                   {filteredInspections.length} daily safety checks
                 </span>
               </button>
@@ -901,7 +882,7 @@ export function OverviewAnalytics({
                   value={inventory.length ? Math.round(((inventory.length - lowStockParts.length) / inventory.length) * 100) : 100}
                   className="mt-1.5 h-1.5"
                 />
-                <span className="mt-1 block text-[8px] text-[#89958f]">
+                <span className="mt-1 block text-[11px] text-[#89958f]">
                   {lowStockParts.length} low-stock item(s) of {inventory.length}
                 </span>
               </button>

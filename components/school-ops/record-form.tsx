@@ -180,6 +180,7 @@ export function RecordForm({
     repairs,
     inventory,
     activeBranch,
+    schoolCampuses,
     getDriverEligibility,
   } = useSchoolOps()
 
@@ -210,7 +211,7 @@ export function RecordForm({
       value: g.id,
       label: `${g.fullName} (${g.accountCode})`,
     }))
-    const defaultBranch = activeBranch === 'All campuses' ? 'Main Campus' : activeBranch
+    const defaultBranch = activeBranch === 'All campuses' ? (schoolCampuses[0] ?? 'Main Campus') : activeBranch
 
     const init = (key: string, fallback?: string) => {
       const v = initialValues?.[key]
@@ -226,7 +227,7 @@ export function RecordForm({
             req('studentId', 'Admission number', 'text', { defaultValue: init('studentId', `GD-2026-0${students.length + 315}`) }),
             req('class', 'Class / stream', 'text', { placeholder: 'Standard 4A', defaultValue: init('class') }),
             opt('academicYear', 'Academic year', 'text', { defaultValue: init('academicYear', '2026') }),
-            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options('Main Campus', 'Masaki Annex') }),
+            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options(...schoolCampuses) }),
             req('route', 'Assigned route', 'select', { defaultValue: init('route', routes[0]?.code ?? 'R-04'), options: routeOptions }),
             req('boardingPoint', 'Boarding stop', 'text', { placeholder: 'e.g. Mbezi Mwisho', defaultValue: init('boardingPoint') }),
             req('bus', 'Assigned bus', 'select', { defaultValue: init('bus', vehicles[0]?.id ?? ''), options: vehicleOptions }),
@@ -286,7 +287,7 @@ export function RecordForm({
             req('staffId', 'Staff / employee number', 'text', { defaultValue: init('staffId', `STF-0${staffMembers.length + 1}`) }),
             req('phone', 'Phone number', 'tel', { placeholder: '+255 7XX XXX XXX', defaultValue: init('phone') }),
             req('email', 'Work email', 'email', { placeholder: 'name@mwangaza.ac.tz', defaultValue: init('email') }),
-            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options('Main Campus', 'Masaki Annex') }),
+            req('branch', 'Campus / branch', 'select', { defaultValue: init('branch', defaultBranch), options: options(...schoolCampuses) }),
             req('department', 'Department', 'select', {
               defaultValue: init('department', 'Transport'),
               options: options('Transport', 'Teaching', 'Leadership', 'Finance', 'Workshop', 'Human Resources', 'Administration'),
@@ -539,7 +540,7 @@ export function RecordForm({
                       <input type="hidden" name={`${field.name}__dataUrl`} value={selectedFiles[field.name]?.dataUrl ?? ''} />
                       <input type="hidden" name={`${field.name}__mime`} value={selectedFiles[field.name]?.mimeType ?? ''} />
                       <input type="hidden" name={`${field.name}__sizeKb`} value={String(selectedFiles[field.name]?.fileSizeKb ?? '')} />
-                      <span className="block text-[9px] text-[#176f5f]">
+                      <span className="block text-[11.5px] text-[#176f5f]">
                         Attached: {selectedFiles[field.name]?.fileName} ({selectedFiles[field.name]?.fileSizeKb} KB)
                       </span>
                     </>

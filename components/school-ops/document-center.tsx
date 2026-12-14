@@ -262,8 +262,8 @@ export function DocumentCenterModule() {
 
       <Tabs defaultValue="vault">
         <TabsList className="flex h-auto w-fit gap-1 rounded-xl border border-[#e6ece8] bg-white p-1.5">
-          <TabsTrigger value="vault" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Document Vault ({filteredDocs.length})</TabsTrigger>
-          <TabsTrigger value="audit" className="rounded-lg px-3 py-1.5 text-[10px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Audit Trail ({auditLogs.length})</TabsTrigger>
+          <TabsTrigger value="vault" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Document Vault ({filteredDocs.length})</TabsTrigger>
+          <TabsTrigger value="audit" className="rounded-lg px-3 py-1.5 text-[12px] data-active:bg-[#e8f3ee] data-active:text-[#176f5f]">Audit Trail ({auditLogs.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="vault" className="mt-3">
@@ -278,10 +278,10 @@ export function DocumentCenterModule() {
                   placeholder="Search title, ref, bus…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="h-8 w-[180px] text-[10px]"
+                  className="h-8 w-[180px] text-[12px]"
                 />
                 <Select value={entityFilter} onValueChange={(v) => setEntityFilter(v ?? 'ALL')}>
-                  <SelectTrigger className="h-8 w-[140px] text-[10px]">
+                  <SelectTrigger className="h-8 w-[140px] text-[12px]">
                     <SelectValue>{(val: string | null) => (val === 'ALL' ? 'All modules' : val ?? 'All modules')}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -290,7 +290,7 @@ export function DocumentCenterModule() {
                   </SelectContent>
                 </Select>
                 <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v ?? 'ALL')}>
-                  <SelectTrigger className="h-8 w-[165px] text-[10px]">
+                  <SelectTrigger className="h-8 w-[165px] text-[12px]">
                     <SelectValue>
                       {(val: string | null) =>
                         val === 'ALL' ? 'All statuses' : val === 'EXPIRING' ? 'Expiring within 30d' : val ?? 'All statuses'
@@ -311,7 +311,7 @@ export function DocumentCenterModule() {
 
             <CardContent className="space-y-2.5">
               {filteredDocs.length === 0 && (
-                <div className="rounded-xl border border-dashed border-[#dce5df] bg-[#f8faf8] py-8 text-center text-[11px] text-[#76857f]">
+                <div className="rounded-xl border border-dashed border-[#dce5df] bg-[#f8faf8] py-8 text-center text-[13px] text-[#76857f]">
                   No documents match the current search or filters.
                 </div>
               )}
@@ -332,15 +332,15 @@ export function DocumentCenterModule() {
                           >
                             {doc.fileName}
                           </button>
-                          <Badge variant="secondary" className="text-[8px]">v{doc.version}</Badge>
-                          <Badge variant="outline" className="text-[8px]">{doc.entityType}</Badge>
-                          {doc.dataUrl && <Badge variant="secondary" className="bg-[#e8f3ee] text-[8px] text-[#176f5f]">Uploaded file</Badge>}
+                          <Badge variant="secondary" className="text-[11px]">v{doc.version}</Badge>
+                          <Badge variant="outline" className="text-[11px]">{doc.entityType}</Badge>
+                          {doc.dataUrl && <Badge variant="secondary" className="bg-[#e8f3ee] text-[11px] text-[#176f5f]">Uploaded file</Badge>}
                         </div>
-                        <div className="mt-0.5 text-[10px] text-[#52645e]">
+                        <div className="mt-0.5 text-[12px] text-[#52645e]">
                           {doc.entityLabel} · {doc.category} · Ref <span className="font-mono">{doc.referenceNumber}</span> · Uploaded {doc.uploadedAt} by {doc.uploadedBy}
                         </div>
                         {doc.expiryDate && (
-                          <div className="mt-0.5 text-[9px] text-[#76857f]">
+                          <div className="mt-0.5 text-[11.5px] text-[#76857f]">
                             Expires: <strong>{doc.expiryDate}</strong>
                             {dLeft !== null && (
                               <span className={cn('ml-2 font-semibold', dLeft < 0 ? 'text-[#bd5c4d]' : dLeft <= 30 ? 'text-[#a85e3d]' : 'text-[#176f5f]')}>
@@ -356,17 +356,17 @@ export function DocumentCenterModule() {
                       <span className={cn('status-pill', pillTone(doc.verificationStatus))}>
                         <i />{doc.verificationStatus}
                       </span>
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => setPreviewDoc(doc)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => setPreviewDoc(doc)}>
                         <Eye className="mr-1 h-3 w-3" /> Preview
                       </Button>
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => handleDownload(doc)}>
+                      <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => handleDownload(doc)}>
                         <Download className="mr-1 h-3 w-3" /> Download
                       </Button>
                       {(canEditDoc || canUpload) && doc.verificationStatus !== 'Superseded' && (
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 px-2 text-[9px]"
+                          className="h-7 px-2 text-[11.5px]"
                           onClick={() => {
                             setReplaceDoc(doc)
                             setRepFormat(doc.fileFormat)
@@ -379,10 +379,10 @@ export function DocumentCenterModule() {
                       )}
                       {canVerify && doc.verificationStatus === 'Pending Verification' && (
                         <>
-                          <Button size="sm" className="primary-action h-7 px-2 text-[9px]" onClick={() => { verifyAttachment(doc.id, 'Verified'); toast.success('Document verified.') }}>
+                          <Button size="sm" className="primary-action h-7 px-2 text-[11.5px]" onClick={() => { verifyAttachment(doc.id, 'Verified'); toast.success('Document verified.') }}>
                             <CheckCircle2 className="mr-1 h-3 w-3" /> Verify
                           </Button>
-                          <Button size="sm" variant="outline" className="h-7 px-2 text-[9px] text-[#bd5c4d]" onClick={() => { verifyAttachment(doc.id, 'Rejected'); toast.info('Document rejected.') }}>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px] text-[#bd5c4d]" onClick={() => { verifyAttachment(doc.id, 'Rejected'); toast.info('Document rejected.') }}>
                             <XCircle className="mr-1 h-3 w-3" /> Reject
                           </Button>
                         </>
@@ -391,7 +391,7 @@ export function DocumentCenterModule() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]"
+                          className="h-7 px-2 text-[11.5px] text-[#bd5c4d] hover:text-[#bd5c4d]"
                           onClick={() => setDeleteTarget(doc)}
                         >
                           <Trash2 className="mr-1 h-3 w-3" /> Delete
@@ -408,19 +408,19 @@ export function DocumentCenterModule() {
         <TabsContent value="audit" className="mt-3">
           <Card className="records-card">
             <CardHeader>
-              <CardTitle className="text-[12px]">System-wide audit trail</CardTitle>
+              <CardTitle className="text-[14px]">System-wide audit trail</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {auditLogs.map((log) => (
-                <div key={log.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[#e6ece8] px-3 py-2 text-[10px]">
+                <div key={log.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-[#e6ece8] px-3 py-2 text-[12px]">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="text-[8px]">{log.module}</Badge>
+                      <Badge variant="secondary" className="text-[11px]">{log.module}</Badge>
                       <strong className="font-mono text-[#19332e]">{log.action}</strong>
                     </div>
                     <p className="mt-0.5 text-[#52645e]">{log.details}</p>
                   </div>
-                  <div className="text-right text-[9px] text-[#8a9690]">
+                  <div className="text-right text-[11.5px] text-[#8a9690]">
                     <div>{log.actorName} ({log.actorRole})</div>
                     <div>{log.timestamp}</div>
                   </div>

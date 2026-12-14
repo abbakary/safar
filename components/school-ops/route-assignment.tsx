@@ -283,8 +283,8 @@ export function RouteAssignmentModule() {
             {/* Assignment Editor */}
             <Card className="records-card lg:col-span-8">
               <CardHeader className="pb-2">
-                <CardTitle className="text-[13px]">Assign student to route, stops &amp; bus</CardTitle>
-                <p className="text-[10px] text-[#76857f]">
+                <CardTitle className="text-[14.5px]">Assign student to route, stops &amp; bus</CardTitle>
+                <p className="text-[12px] text-[#76857f]">
                   Changes automatically sync to the bus attendance roster, driver trip manifest, and Parent Portal.
                 </p>
               </CardHeader>
@@ -425,7 +425,7 @@ export function RouteAssignmentModule() {
                               setScheduleDays((prev) => (prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day]))
                             }
                             className={cn(
-                              'rounded-md border px-2.5 py-1 text-[10px] font-semibold',
+                              'rounded-md border px-2.5 py-1 text-[12px] font-semibold',
                               on ? 'border-[#176f5f] bg-[#e8f3ee] text-[#176f5f]' : 'border-[#e6ece8] bg-white text-[#76857f]',
                             )}
                           >
@@ -450,15 +450,15 @@ export function RouteAssignmentModule() {
             {/* 5-Point Readiness Checklist */}
             <Card className="records-card lg:col-span-4">
               <CardHeader className="pb-2">
-                <CardTitle className="text-[12px]">Transport readiness checklist</CardTitle>
-                <p className="text-[10px] text-[#76857f]">Policy gate before dispatch &amp; live tracking</p>
+                <CardTitle className="text-[14px]">Transport readiness checklist</CardTitle>
+                <p className="text-[12px] text-[#76857f]">Policy gate before dispatch &amp; live tracking</p>
               </CardHeader>
               <CardContent className="space-y-2">
                 {readinessChecks.map((chk) => (
                   <div
                     key={chk.label}
                     className={cn(
-                      'flex items-start gap-2.5 rounded-xl border p-2.5 text-[10px]',
+                      'flex items-start gap-2.5 rounded-xl border p-2.5 text-[12px]',
                       chk.ok ? 'border-[#d6e7dd] bg-[#f4faf6]' : 'border-[#ebc8be] bg-[#fdf4f1]',
                     )}
                   >
@@ -469,7 +469,7 @@ export function RouteAssignmentModule() {
                     )}
                     <div>
                       <strong className={chk.ok ? 'text-[#19332e]' : 'text-[#964231]'}>{chk.label}</strong>
-                      <div className="text-[9px] text-[#76857f]">{chk.detail}</div>
+                      <div className="text-[11.5px] text-[#76857f]">{chk.detail}</div>
                     </div>
                   </div>
                 ))}
@@ -480,7 +480,7 @@ export function RouteAssignmentModule() {
           {/* Active Student Assignment Registry */}
           <Card className="records-card">
             <CardHeader className="pb-2">
-              <CardTitle className="text-[12px]">Active student transport assignments ({studentAssignments.filter((a) => a.active).length})</CardTitle>
+              <CardTitle className="text-[14px]">Active student transport assignments ({studentAssignments.filter((a) => a.active).length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               {studentAssignments.filter((a) => a.active).map((asg) => {
@@ -488,17 +488,17 @@ export function RouteAssignmentModule() {
                 const bus = vehicles.find((v) => v.id === asg.vehicleId)
                 const drv = drivers.find((d) => d.id === asg.driverId)
                 return (
-                  <div key={asg.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5 text-[10px]">
+                  <div key={asg.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5 text-[12px]">
                     <div>
-                      <strong className="text-[11px] text-[#19332e]">{stu?.fullName ?? asg.studentId}</strong>{' '}
+                      <strong className="text-[14.5px] text-[#19332e]">{stu?.fullName ?? asg.studentId}</strong>{' '}
                       <span className="text-[#76857f]">({stu?.className})</span>
-                      <div className="text-[9px] text-[#52645e]">
+                      <div className="text-[11.5px] text-[#52645e]">
                         Route <strong>{asg.routeCode}</strong> · Pickup <strong>{asg.pickupStop}</strong> → Drop-off <strong>{asg.dropoffStop}</strong> · {asg.direction} ({asg.scheduleDays.join(', ')})
                       </div>
                     </div>
                     <div className="text-right">
                       <div className="font-semibold text-[#176f5f]">{bus?.registrationNumber ?? asg.vehicleId} · {drv?.fullName ?? 'Driver'}</div>
-                      <div className="text-[8px] text-[#8a9690]">Effective {asg.effectiveStartDate} · Attendant {asg.attendantName}</div>
+                      <div className="text-[11px] text-[#8a9690]">Effective {asg.effectiveStartDate} · Attendant {asg.attendantName}</div>
                     </div>
                   </div>
                 )
@@ -517,29 +517,29 @@ export function RouteAssignmentModule() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-[#e8f3ee] font-mono text-[10px] text-[#176f5f]">{route.code}</Badge>
+                        <Badge className="bg-[#e8f3ee] font-mono text-[11.5px] text-[#176f5f]">{route.code}</Badge>
                         <span className={cn('status-pill', route.status === 'Paused' ? 'status-warning' : 'status-positive')}>
                           <i />{route.status ?? 'Active'}
                         </span>
                       </div>
                       <CardTitle className="mt-1 text-[14px]">{route.name}</CardTitle>
-                      <p className="text-[10px] text-[#76857f]">
+                      <p className="text-[12px] text-[#76857f]">
                         {route.branch} · {route.distanceKm} km · Limit {route.speedLimitKmh} km/h · Riders {ridersCount}/{route.capacity ?? 28}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {canEditRoute && (
                         <>
-                          <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => openEditRoute(route)}>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => openEditRoute(route)}>
                             <Edit3 className="mr-1 h-3 w-3" /> Edit
                           </Button>
-                          <Button size="sm" variant="outline" className="h-7 px-2 text-[9px]" onClick={() => toggleRouteStatus(route.code)}>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => toggleRouteStatus(route.code)}>
                             {route.status === 'Paused' ? 'Activate' : 'Pause'}
                           </Button>
                         </>
                       )}
                       {canDeleteRoute && (
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-[9px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteRouteTarget(route)}>
+                        <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px] text-[#bd5c4d] hover:text-[#bd5c4d]" onClick={() => setDeleteRouteTarget(route)}>
                           <Trash2 className="h-3 w-3" />
                         </Button>
                       )}
@@ -547,24 +547,24 @@ export function RouteAssignmentModule() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <div className="flex flex-wrap gap-1.5 text-[9px] text-[#52645e]">
+                  <div className="flex flex-wrap gap-1.5 text-[11.5px] text-[#52645e]">
                     <span>Direction: <strong>{route.direction ?? 'Morning & Afternoon'}</strong></span>
                     <span>·</span>
                     <span>Buses: <strong>{routeBuses.map((b) => b.registrationNumber).join(', ') || 'Unassigned'}</strong></span>
                   </div>
                   <div className="space-y-1">
                     {route.stops.map((st) => (
-                      <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#eff3f0] bg-[#fafcfb] px-2.5 py-1.5 text-[10px]">
+                      <div key={st.order} className="flex items-center justify-between rounded-lg border border-[#eff3f0] bg-[#fafcfb] px-2.5 py-1.5 text-[12px]">
                         <div className="flex items-center gap-2">
-                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#e8f3ee] text-[9px] font-bold text-[#176f5f]">
+                          <span className="grid h-5 w-5 place-items-center rounded-full bg-[#e8f3ee] text-[11.5px] font-bold text-[#176f5f]">
                             {st.order}
                           </span>
                           <div>
                             <strong className="text-[#19332e]">{st.name}</strong>
-                            {st.zone && <span className="ml-1.5 text-[8px] text-[#76857f]">{st.zone}</span>}
+                            {st.zone && <span className="ml-1.5 text-[12.5px] text-[#76857f]">{st.zone}</span>}
                           </div>
                         </div>
-                        <span className="font-mono text-[9px] text-[#52645e]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
+                        <span className="font-mono text-[11.5px] text-[#52645e]">AM {st.etaMorning} · PM {st.etaAfternoon}</span>
                       </div>
                     ))}
                   </div>

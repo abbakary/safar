@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Activity, ArrowRight, Bell, BookOpen, Bus, CalendarDays,
+  Activity, ArrowRight, Bell, BookOpen, Building2, Bus, CalendarDays,
   Check, ChevronRight, ClipboardCheck, Download, Eye, FileCheck2, FileSpreadsheet,
-  FileText, Fuel, GraduationCap, LayoutDashboard, MapPin, Menu, Navigation,
+  FileText, Fuel, GraduationCap, LayoutDashboard, LogOut, MapPin, Menu, Navigation,
   Package, Pencil, Plus, Printer, QrCode, Radio, RotateCcw, Route, Settings2, ShieldAlert,
   ShieldCheck, SlidersHorizontal, Sparkles, Trash2, UserCheck, Users, Wrench, X,
 } from 'lucide-react'
@@ -35,22 +35,28 @@ import {
 import { StudentTransportModule } from '@/components/school-ops/student-transport'
 import { DocumentCenterModule } from '@/components/school-ops/document-center'
 import { DocumentPreviewDialog, triggerAttachmentDownload } from '@/components/school-ops/document-preview'
+import { GreenNotificationPopover } from '@/components/school-ops/green-alerts-card'
 import { NotificationsCenterModule } from '@/components/school-ops/notifications-center'
 import { FleetGpsMap } from '@/components/school-ops/fleet-gps-map'
 import { GoogleMapsProvider } from '@/components/school-ops/google-maps-provider'
 import { LiveTrackingPage } from '@/components/school-ops/live-tracking-page'
+import { AuthPortal } from '@/components/school-ops/auth-portal'
+import { LandingPage } from '@/components/school-ops/landing-page'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { getRecordFormSpec, RecordForm } from '@/components/school-ops/record-form'
 import { TODAY_ISO } from '@/lib/school-ops/seed-data'
+import { SaasAuthProvider, useSaasAuth } from '@/lib/school-ops/saas-auth'
 import { SchoolOpsProvider, daysUntil, formatTzs, useSchoolOps } from '@/lib/school-ops/store'
 import type {
   DocumentAttachment,
   ExpenseCategory,
   RepairJob,
+  SaasPlan,
   StaffMember,
   Student,
   Supplier,
@@ -133,19 +139,65 @@ const pageCopy: Record<string, { title: string; subtitle: string; action: string
   'Access control': { title: 'Access control', subtitle: 'Manage roles, permissions and parent isolation across your school.', action: 'Invite staff' },
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'GD'
+  return parts.map((p) => p[0]?.toUpperCase() ?? '').slice(0, 2).join('')
+}
+
 export function SchoolDashboard({ mapsApiKey }: { mapsApiKey?: string }) {
   return (
     <GoogleMapsProvider apiKey={mapsApiKey}>
-      <SchoolOpsProvider>
-        <SchoolDashboardInner />
-      </SchoolOpsProvider>
+      <SaasAuthProvider>
+        <SchoolSaasRouter />
+      </SaasAuthProvider>
     </GoogleMapsProvider>
+  )
+}
+
+function SchoolSaasRouter() {
+  const { hydrated, viewMode, activeSchool, currentUser } = useSaasAuth()
+
+  if (!hydrated) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-[#f4f7f5] text-sm text-[#52645e]">
+        Loading Go Drop workspace…
+      </div>
+    )
+  }
+
+  if (viewMode === 'landing') {
+    return <LandingPage />
+  }
+
+  if (viewMode === 'auth' || !activeSchool) {
+    return <AuthPortal />
+  }
+
+  return (
+    <SchoolOpsProvider key={activeSchool.id} school={activeSchool} currentUser={currentUser}>
+      <SchoolDashboardInner />
+    </SchoolOpsProvider>
   )
 }
 
 function SchoolDashboardInner() {
   const {
+    activeSchool,
+    tenants,
+    currentUser,
+    switchSchool,
+    createAdditionalSchool,
+    logout,
+    goToLanding,
+  } = useSaasAuth()
+
+  const {
     hydrated,
+    schoolName,
+    schoolCampuses,
+    schoolCity,
+    actorName,
     activeRole,
     setActiveRole,
     activeParentId,
@@ -221,6 +273,8 @@ function SchoolDashboardInner() {
     acknowledgeSpeedEvent,
     resolveDeviation,
     updateRepairStatus,
+    acknowledgeNotification,
+    retryNotification,
   } = useSchoolOps()
 
   const [activePage, setActivePage] = useState('Overview')
@@ -247,6 +301,14 @@ function SchoolDashboardInner() {
   const [qrCardStudentId, setQrCardStudentId] = useState<string | null>(null)
   const [batchQrOpen, setBatchQrOpen] = useState(false)
   const [scannedInfoStudentId, setScannedInfoStudentId] = useState<string | null>(null)
+  const [addSchoolOpen, setAddSchoolOpen] = useState(false)
+  const [newSchoolName, setNewSchoolName] = useState('')
+  const [newSchoolCity, setNewSchoolCity] = useState('Dar es Salaam')
+  const [newSchoolCountry, setNewSchoolCountry] = useState('Tanzania')
+  const [newPrimaryCampus, setNewPrimaryCampus] = useState('Main Campus')
+  const [newSecondaryCampus, setNewSecondaryCampus] = useState('')
+  const [newSchoolPlan, setNewSchoolPlan] = useState<SaasPlan>('Growth')
+  const [newSchoolSeedMode, setNewSchoolSeedMode] = useState<'sample' | 'clean'>('clean')
 
   const qrCheckedRef = useRef(false)
 
@@ -759,7 +821,7 @@ function SchoolDashboardInner() {
         fullName: val('student', 'New Student'),
         className: val('class', 'Standard 4A'),
         academicYear: val('academicYear', '2026'),
-        branch: val('branch', activeBranch === 'All campuses' ? 'Main Campus' : activeBranch),
+        branch: val('branch', activeBranch === 'All campuses' ? (schoolCampuses[0] ?? 'Main Campus') : activeBranch),
         requiresTransport: true,
         routeCode,
         assignedStop: stopVal,
@@ -814,7 +876,7 @@ function SchoolDashboardInner() {
       const staffNumber = val('staffId', `STF-0${staffMembers.length + 1}`).toUpperCase()
       const phone = val('phone', '+255 7XX XXX XXX')
       const email = val('email', `${fullName.toLowerCase().replace(/\s+/g, '.')}@mwangaza.ac.tz`).toLowerCase()
-      const branch = val('branch', activeBranch === 'All campuses' ? 'Main Campus' : activeBranch)
+      const branch = val('branch', activeBranch === 'All campuses' ? (schoolCampuses[0] ?? 'Main Campus') : activeBranch)
       const department = val('department', 'Transport')
       const role = val('role', 'Teacher') as UserRole
       const status = val('status', 'Active') as StaffMember['status']
@@ -1286,18 +1348,65 @@ function SchoolDashboardInner() {
             <Button variant="ghost" size="icon" className="mobile-close" aria-label="Close navigation" onClick={() => setMobileNav(false)}><X /></Button>
           </div>
 
-          <div className="mt-4">
+          <div className="mt-4 space-y-2">
+            {/* Multi-School Workspace Switcher */}
+            <div>
+              <Select
+                value={activeSchool?.id ?? ''}
+                onValueChange={(v) => {
+                  if (!v) return
+                  if (v === '__new_school__') {
+                    setAddSchoolOpen(true)
+                    return
+                  }
+                  const target = tenants.find((t) => t.id === v)
+                  switchSchool(v)
+                  setSelectedVehicleId(null)
+                  setSelectedDriverId(null)
+                  setSelectedStudentId(null)
+                  setActivePage('Overview')
+                  if (target) toast.success(`Switched workspace to ${target.name}.`)
+                }}
+              >
+                <SelectTrigger className="h-11 w-full rounded-xl border-[#dce6e0] bg-[#f8fbf9] px-2.5 text-left text-[13px]">
+                  <div className="flex items-center gap-2.5 truncate">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#176f5f] font-display text-[12.5px] font-bold text-white">
+                      {getInitials(schoolName)}
+                    </span>
+                    <div className="min-w-0 flex-1 leading-tight">
+                      <div className="truncate font-semibold text-[#19332e]">{schoolName}</div>
+                      <div className="truncate text-[11.5px] text-[#6a7c74]">
+                        {schoolCity} · {activeSchool?.plan ?? 'Growth'}
+                      </div>
+                    </div>
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {tenants.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name} ({t.code})
+                    </SelectItem>
+                  ))}
+                  <SelectItem value="__new_school__">+ Register another school…</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Campus Filter */}
             <Select value={activeBranch} onValueChange={(v) => setActiveBranch(v ?? 'All campuses')}>
-              <SelectTrigger className="h-10 w-full rounded-xl border-[#e6ece8] bg-white px-2.5 text-left text-[11px]">
+              <SelectTrigger className="h-9 w-full rounded-lg border-[#e6ece8] bg-white px-2.5 text-left text-[13px]">
                 <div className="flex items-center gap-2 truncate">
-                  <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#e8efe4] text-[11px] font-bold text-[#124c42]">M</span>
-                  <span className="truncate font-semibold text-[#19332e]">{activeBranch}</span>
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[#176f5f]" />
+                  <span className="truncate font-medium text-[#314840]">
+                    {activeBranch === 'All campuses' ? `${schoolCampuses.length} campuses · All` : activeBranch}
+                  </span>
                 </div>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="All campuses">Mwangaza · All campuses</SelectItem>
-                <SelectItem value="Main Campus">Main Campus · Dar es Salaam</SelectItem>
-                <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                <SelectItem value="All campuses">All campuses ({schoolCampuses.length})</SelectItem>
+                {schoolCampuses.map((campus) => (
+                  <SelectItem key={campus} value={campus}>{campus}</SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -1336,7 +1445,7 @@ function SchoolDashboardInner() {
 
           <div className="sidebar-bottom">
             <div className="mb-2 rounded-xl border border-[#e6ece8] bg-[#f7faf8] p-2.5">
-              <label className="mb-1 block text-[8px] font-bold uppercase tracking-wider text-[#76857f]">
+              <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[#76857f]">
                 Active role preview
               </label>
               <Select
@@ -1350,7 +1459,7 @@ function SchoolDashboardInner() {
                   toast.info(`Switched view permissions to ${next}.`)
                 }}
               >
-                <SelectTrigger className="h-8 bg-white text-[10px]" aria-label="Switch active role">
+                <SelectTrigger className="h-8 bg-white text-[12px]" aria-label="Switch active role">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1361,7 +1470,7 @@ function SchoolDashboardInner() {
               </Select>
               {activeRole === 'Parent' && (
                 <Select value={activeParentId} onValueChange={(v) => v && setActiveParentId(v)}>
-                  <SelectTrigger className="mt-1.5 h-7 bg-white text-[9px]" aria-label="Choose parent account">
+                  <SelectTrigger className="mt-1.5 h-7 bg-white text-[11.5px]" aria-label="Choose parent account">
                     <SelectValue>
                       {(val: string | null) => {
                         const g = guardians.find((item) => item.id === val)
@@ -1399,46 +1508,73 @@ function SchoolDashboardInner() {
             )}
 
             <div className="user-card">
-              <Avatar className="user-avatar"><AvatarFallback>AM</AvatarFallback></Avatar>
+              <Avatar className="user-avatar"><AvatarFallback>{getInitials(actorName)}</AvatarFallback></Avatar>
               <div className="user-meta">
-                <strong>{activeRole === 'Parent' ? 'Parent Portal' : 'Anna Mwakalinga'}</strong>
-                <small>{activeRole}</small>
+                <strong className="truncate">{activeRole === 'Parent' ? 'Parent Portal' : actorName}</strong>
+                <small className="truncate">{activeRole}</small>
               </div>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <button
-                      aria-label="Reset sample data"
-                      className="dots-button"
-                      onClick={() => {
-                        resetDemoData()
-                        toast.success('Reset Go Drop data to initial defaults.')
-                      }}
-                    />
-                  }
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                </TooltipTrigger>
-                <TooltipContent>Reset sample data</TooltipContent>
-              </Tooltip>
+              <div className="flex items-center gap-0.5">
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        aria-label="Reset sample data"
+                        className="dots-button"
+                        onClick={() => {
+                          resetDemoData()
+                          toast.success(`Reset ${schoolName} data to initial defaults.`)
+                        }}
+                      />
+                    }
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent>Reset school data</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        aria-label="Sign out"
+                        className="dots-button"
+                        onClick={() => {
+                          logout()
+                          toast.info('Signed out of Go Drop.')
+                        }}
+                      />
+                    }
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </TooltipTrigger>
+                  <TooltipContent>Sign out</TooltipContent>
+                </Tooltip>
+              </div>
             </div>
           </div>
         </aside>
 
         <main className={cn('main-area', effectivePage === 'Live tracking' && 'flex h-dvh flex-col overflow-hidden')}>
-          <header className="topbar">
+          <header className={cn('topbar', effectivePage === 'Live tracking' && 'shrink-0 h-[46px]! px-4! lg:px-6!')}>
             <div className="topbar-left">
               <Button variant="ghost" size="icon" className="mobile-menu" aria-label="Open navigation" onClick={() => setMobileNav(true)}>
                 <Menu />
               </Button>
               <div className="breadcrumb">
-                <span>Go Drop</span>
+                <button
+                  type="button"
+                  onClick={goToLanding}
+                  className="cursor-pointer border-0 bg-transparent p-0 text-[12.5px] font-medium text-[#64756d] hover:text-[#124c42] hover:underline"
+                >
+                  Go Drop
+                </button>
                 <ChevronRight />
+                <span className="hidden sm:inline">{schoolName}</span>
+                <ChevronRight className="hidden sm:inline" />
                 <strong>{effectivePage}</strong>
               </div>
             </div>
             <div className="topbar-actions">
-              <Badge variant="outline" className="hidden border-[#d7e5dd] bg-[#f4f8f5] text-[9px] text-[#176f5f] sm:inline-flex">
+              <Badge variant="outline" className="hidden border-[#d7e5dd] bg-[#f4f8f5] text-[11.5px] text-[#176f5f] sm:inline-flex">
                 Role: {activeRole}
               </Badge>
               <div className="live-indicator"><span /> School day live</div>
@@ -1459,45 +1595,34 @@ function SchoolDashboardInner() {
                 </TooltipTrigger>
                 <TooltipContent>Notifications</TooltipContent>
               </Tooltip>
-              <Avatar className="top-avatar"><AvatarFallback>AM</AvatarFallback></Avatar>
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      onClick={() => setAddSchoolOpen(true)}
+                      aria-label="Register new school"
+                      className="hidden h-8 items-center gap-1 rounded-lg border border-[#d7e5dd] bg-white px-2.5 text-[12px] font-semibold text-[#176f5f] hover:bg-[#f2f7f4] md:inline-flex cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Add school
+                    </button>
+                  }
+                />
+                <TooltipContent>Register another school workspace</TooltipContent>
+              </Tooltip>
+              <Avatar className="top-avatar"><AvatarFallback>{getInitials(actorName)}</AvatarFallback></Avatar>
             </div>
           </header>
 
-          {showAlerts && (
-            <div className="notification-popover">
-              <div className="notification-head">
-                <strong>Alerts requiring attention</strong>
-                <Badge variant="secondary">{attentionAlerts.length} active</Badge>
-              </div>
-              {attentionAlerts.slice(0, 4).map((alert) => (
-                <button
-                  className="notification-item"
-                  key={alert.id}
-                  onClick={() => {
-                    alert.onClick()
-                    setShowAlerts(false)
-                  }}
-                >
-                  <span className={`task-icon ${alert.color}`}><ShieldAlert /></span>
-                  <span>
-                    <strong>{alert.title}</strong>
-                    <small>{alert.detail}</small>
-                  </span>
-                </button>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-2 h-7 w-full text-[10px]"
-                onClick={() => {
-                  setActivePage('Notifications')
-                  setShowAlerts(false)
-                }}
-              >
-                Open Notifications Center
-              </Button>
-            </div>
-          )}
+          <GreenNotificationPopover
+            open={showAlerts}
+            alerts={attentionAlerts}
+            notifications={notificationLogs}
+            onClose={() => setShowAlerts(false)}
+            onOpenNotificationsCenter={() => setActivePage('Notifications')}
+            onAcknowledgeNotification={acknowledgeNotification}
+            onRetryNotification={retryNotification}
+          />
 
           {effectivePage === 'Live tracking' ? (
             <div className="relative min-h-0 flex-1 overflow-hidden max-[700px]:pb-[59px]">
@@ -1515,10 +1640,10 @@ function SchoolDashboardInner() {
               <div key="overview">
                   <div className="welcome-row">
                     <div>
-                      <div className="eyebrow"><span className="eyebrow-dot" /> FRIDAY, 12 DECEMBER 2026 · {activeBranch.toUpperCase()}</div>
-                      <h1>Go Drop – Transport Overview <span className="wave">✦</span></h1>
+                      <div className="eyebrow"><span className="eyebrow-dot" /> FRIDAY, 12 DECEMBER 2026 · {schoolName.toUpperCase()} · {activeBranch.toUpperCase()}</div>
+                      <h1>{schoolName} – Transport Overview <span className="wave">✦</span></h1>
                       <p className="welcome-subtitle">
-                        Live legal compliance, GPS tracking, student attendance evidence and operating costs across Mwangaza Academy.
+                        Live legal compliance, GPS tracking, student attendance evidence and operating costs across {schoolName}{currentUser ? ` · Signed in as ${currentUser.fullName}` : ''}.
                       </p>
                     </div>
                     <div className="welcome-actions">
@@ -1536,19 +1661,20 @@ function SchoolDashboardInner() {
 
                   {/* Overview Filters Bar (Section 6) */}
                   <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#e6ece8] bg-white px-3.5 py-2.5">
-                    <span className="flex items-center gap-1.5 text-[10px] font-semibold text-[#52645e]">
+                    <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[#52645e]">
                       <SlidersHorizontal className="h-3.5 w-3.5 text-[#176f5f]" /> Dashboard filters:
                     </span>
                     <Select value={activeBranch} onValueChange={(v) => setActiveBranch(v ?? 'All campuses')}>
-                      <SelectTrigger className="h-7 w-[155px] text-[10px]"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-7 w-[155px] text-[12px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="All campuses">All campuses</SelectItem>
-                        <SelectItem value="Main Campus">Main Campus</SelectItem>
-                        <SelectItem value="Masaki Annex">Masaki Annex</SelectItem>
+                        {schoolCampuses.map((campus) => (
+                          <SelectItem key={campus} value={campus}>{campus}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <Select value={routeFilter} onValueChange={(v) => setRouteFilter(v ?? 'All routes')}>
-                      <SelectTrigger className="h-7 w-[165px] text-[10px]"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-7 w-[165px] text-[12px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="All routes">All routes</SelectItem>
                         {routes.map((r) => (
@@ -1557,7 +1683,7 @@ function SchoolDashboardInner() {
                       </SelectContent>
                     </Select>
                     <Select value={busStatusFilter} onValueChange={(v) => setBusStatusFilter(v ?? 'All statuses')}>
-                      <SelectTrigger className="h-7 w-[195px] text-[10px]"><SelectValue /></SelectTrigger>
+                      <SelectTrigger className="h-7 w-[195px] text-[12px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="All statuses">All bus statuses</SelectItem>
                         <SelectItem value="On Trip">On Trip</SelectItem>
@@ -1646,7 +1772,7 @@ function SchoolDashboardInner() {
               </div>
             ) : effectivePage === 'Notifications' ? (
               <div key="notifications">
-                <NotificationsCenterModule />
+                <NotificationsCenterModule attentionAlerts={attentionAlerts} />
               </div>
             ) : effectivePage === 'GPS & Speed' ? (
               <div key="gps-speed" className="space-y-4">
@@ -1673,22 +1799,22 @@ function SchoolDashboardInner() {
                 />
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                   <Card className="records-card">
-                    <CardHeader><CardTitle className="text-[12px]">Over-speeding events ({speedEvents.length})</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-[14px]">Over-speeding events ({speedEvents.length})</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
                       {speedEvents.map((ev) => {
                         const bus = vehicles.find((v) => v.id === ev.vehicleId)
                         const drv = drivers.find((d) => d.id === ev.driverId)
                         return (
-                          <div key={ev.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[10px]">
+                          <div key={ev.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[12px]">
                             <div>
                               <strong className="text-[#bd5c4d]">{bus?.registrationNumber} · {ev.recordedSpeedKmh} km/h <span className="font-normal text-[#76857f]">(limit {ev.limitKmh} km/h)</span></strong>
-                              <div className="text-[9px] text-[#52645e]">{drv?.fullName} · {ev.location}</div>
-                              <div className="text-[8px] text-[#8a9690]">{ev.timestamp} · {ev.durationSec}s</div>
+                              <div className="text-[11.5px] text-[#52645e]">{drv?.fullName} · {ev.location}</div>
+                              <div className="text-[11px] text-[#8a9690]">{ev.timestamp} · {ev.durationSec}s</div>
                             </div>
                             {ev.acknowledged ? (
-                              <Badge variant="secondary" className="text-[8px]">Acknowledged</Badge>
+                              <Badge variant="secondary" className="text-[11px]">Acknowledged</Badge>
                             ) : (
-                              <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => { acknowledgeSpeedEvent(ev.id); toast.success('Speed alert acknowledged.') }}>
+                              <Button size="sm" variant="outline" className="h-7 text-[11.5px]" onClick={() => { acknowledgeSpeedEvent(ev.id); toast.success('Speed alert acknowledged.') }}>
                                 Acknowledge
                               </Button>
                             )}
@@ -1698,21 +1824,21 @@ function SchoolDashboardInner() {
                     </CardContent>
                   </Card>
                   <Card className="records-card">
-                    <CardHeader><CardTitle className="text-[12px]">Route deviations &amp; unplanned stops ({deviations.length})</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-[14px]">Route deviations &amp; unplanned stops ({deviations.length})</CardTitle></CardHeader>
                     <CardContent className="space-y-2">
                       {deviations.map((dev) => {
                         const bus = vehicles.find((v) => v.id === dev.vehicleId)
                         return (
-                          <div key={dev.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[10px]">
+                          <div key={dev.id} className="flex items-center justify-between gap-2 rounded-xl border border-[#e6ece8] p-3 text-[12px]">
                             <div>
                               <strong className="text-[#a85e3d]">{bus?.registrationNumber} · {dev.type}</strong>
-                              <div className="text-[9px] text-[#52645e]">{dev.location} ({dev.durationMin} min)</div>
-                              <div className="text-[8px] text-[#8a9690]">{dev.notes}</div>
+                              <div className="text-[11.5px] text-[#52645e]">{dev.location} ({dev.durationMin} min)</div>
+                              <div className="text-[11px] text-[#8a9690]">{dev.notes}</div>
                             </div>
                             {dev.resolved ? (
-                              <Badge variant="secondary" className="text-[8px]">Resolved</Badge>
+                              <Badge variant="secondary" className="text-[11px]">Resolved</Badge>
                             ) : (
-                              <Button size="sm" variant="outline" className="h-7 text-[9px]" onClick={() => { resolveDeviation(dev.id); toast.success('Deviation marked resolved.') }}>
+                              <Button size="sm" variant="outline" className="h-7 text-[11.5px]" onClick={() => { resolveDeviation(dev.id); toast.success('Deviation marked resolved.') }}>
                                 Resolve
                               </Button>
                             )}
@@ -1845,35 +1971,35 @@ function SchoolDashboardInner() {
                                   return (
                                     <div
                                       key={stu.id}
-                                      className="flex flex-col justify-between gap-3 rounded-xl border border-[#e6ece8] bg-white p-4 text-[11px] transition hover:border-[#cbe0d5]"
+                                      className="flex flex-col justify-between gap-3 rounded-xl border border-[#e6ece8] bg-white p-4 text-[12.5px] transition hover:border-[#cbe0d5]"
                                     >
                                       <div className="flex items-start gap-3.5">
                                         <StudentPhotoAvatar student={stu} size="md" />
                                         <div className="min-w-0 flex-1 space-y-1">
                                           <div className="flex flex-wrap items-center gap-1.5">
-                                            <strong className="text-[13px] font-bold text-[#19332e]">{stu.fullName}</strong>
-                                            <Badge variant="outline" className="font-mono text-[9px]">{stu.admissionNumber}</Badge>
+                                            <strong className="text-[14.5px] font-bold text-[#19332e]">{stu.fullName}</strong>
+                                            <Badge variant="outline" className="font-mono text-[11.5px]">{stu.admissionNumber}</Badge>
                                             <Badge
                                               variant={stu.status === 'Active' ? 'secondary' : 'outline'}
                                               className={cn(
-                                                'text-[9px]',
+                                                'text-[11.5px]',
                                                 stu.status === 'Draft' && 'border-[#e8dec5] bg-[#fcfaf3] text-[#8f5e3b]',
                                               )}
                                             >
                                               {stu.status}
                                             </Badge>
                                           </div>
-                                          <div className="text-[11px] leading-snug text-[#52645e]">
+                                          <div className="text-[13px] leading-snug text-[#52645e]">
                                             {stu.className} · {stu.branch} ·{' '}
                                             {stu.requiresTransport === false
                                               ? 'Self / private drop-off'
                                               : `${stu.routeCode} (${stu.pickupStop || stu.assignedStop}) · Bus ${bus?.registrationNumber ?? 'Unassigned'}`}
                                           </div>
-                                          <div className="text-[10px] leading-snug text-[#76857f]">
+                                          <div className="text-[12px] leading-snug text-[#76857f]">
                                             {linked.length} guardian(s):{' '}
                                             {linked.map((l) => `${l.guardian.fullName} (${l.guardian.accountStatus})`).join(', ') || stu.guardianName}
                                           </div>
-                                          <div className="flex items-center gap-1.5 pt-0.5 text-[9.5px] font-medium text-[#176f5f]">
+                                          <div className="flex items-center gap-1.5 pt-0.5 text-[11.5px] font-medium text-[#176f5f]">
                                             <QrCode className="h-3.5 w-3.5 shrink-0" />
                                             <span>Permanent Pass:</span>
                                             <span className="font-mono font-semibold">{getStudentQrToken(stu)}</span>
@@ -1886,7 +2012,7 @@ function SchoolDashboardInner() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 border-[#cbe0d5] bg-[#f4faf7] text-[10px] text-[#176f5f]"
+                                            className="h-7 border-[#cbe0d5] bg-[#f4faf7] text-[12px] text-[#176f5f]"
                                             onClick={() => setQrCardStudentId(stu.id)}
                                           >
                                             <QrCode className="mr-1 h-3 w-3" />QR Card
@@ -1894,7 +2020,7 @@ function SchoolDashboardInner() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 text-[10px]"
+                                            className="h-7 text-[12px]"
                                             onClick={() => setDetailTarget({ page: 'Students', id: stu.id })}
                                           >
                                             <Eye className="mr-1 h-3 w-3" />View
@@ -1903,7 +2029,7 @@ function SchoolDashboardInner() {
                                             <Button
                                               size="sm"
                                               variant="outline"
-                                              className="h-7 text-[10px]"
+                                              className="h-7 text-[12px]"
                                               onClick={() => {
                                                 setWizardEditStudent(stu)
                                                 setWizardOpen(true)
@@ -1915,7 +2041,7 @@ function SchoolDashboardInner() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 text-[10px]"
+                                            className="h-7 text-[12px]"
                                             onClick={() => {
                                               setSelectedStudentId(stu.id)
                                               setActivePage('Student evidence')
@@ -1928,7 +2054,7 @@ function SchoolDashboardInner() {
                                           <Button
                                             size="sm"
                                             variant="outline"
-                                            className="h-7 text-[10px] text-[#bd5c4d] hover:bg-[#fdf3f0]"
+                                            className="h-7 text-[12px] text-[#bd5c4d] hover:bg-[#fdf3f0]"
                                             onClick={() => openDeleteConfirm('Students', stu.id, `${stu.fullName} (${stu.admissionNumber})`)}
                                           >
                                             <Trash2 className="mr-1 h-3 w-3" />Delete
@@ -1970,29 +2096,29 @@ function SchoolDashboardInner() {
                           </CardHeader>
                           <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div className="rounded-xl border border-[#e6ece8] bg-[#fafcfb] p-3.5">
-                              <div className="text-[10px] font-bold uppercase text-[#76857f]">Draft / incomplete students</div>
+                              <div className="text-[11.5px] font-bold uppercase text-[#76857f]">Draft / incomplete students</div>
                               <div className="mt-1 text-[22px] font-bold text-[#19332e]">
                                 {students.filter((s) => s.status === 'Draft' || s.status === 'Pending').length}
                               </div>
-                              <p className="mt-1 text-[10px] text-[#52645e]">
+                              <p className="mt-1 text-[12px] text-[#52645e]">
                                 Complete via 4-step wizard before assigning to a live trip.
                               </p>
                             </div>
                             <div className="rounded-xl border border-[#e6ece8] bg-[#fafcfb] p-3.5">
-                              <div className="text-[10px] font-bold uppercase text-[#76857f]">Pending parent activations</div>
+                              <div className="text-[11.5px] font-bold uppercase text-[#76857f]">Pending parent activations</div>
                               <div className="mt-1 text-[22px] font-bold text-[#a85e3d]">
                                 {parentInvitations.filter((inv) => inv.status !== 'Active').length}
                               </div>
-                              <p className="mt-1 text-[10px] text-[#52645e]">
+                              <p className="mt-1 text-[12px] text-[#52645e]">
                                 Single-use link + OTP invitations awaiting parent activation.
                               </p>
                             </div>
                             <div className="rounded-xl border border-[#e6ece8] bg-[#fafcfb] p-3.5">
-                              <div className="text-[10px] font-bold uppercase text-[#76857f]">Pending guardian approvals</div>
+                              <div className="text-[11.5px] font-bold uppercase text-[#76857f]">Pending guardian approvals</div>
                               <div className="mt-1 text-[22px] font-bold text-[#176f5f]">
                                 {guardianLinks.filter((l) => l.approvalStatus === 'Pending School Approval').length}
                               </div>
-                              <p className="mt-1 text-[10px] text-[#52645e]">
+                              <p className="mt-1 text-[12px] text-[#52645e]">
                                 Review in Guardians &amp; Parent Accounts before enabling portal access.
                               </p>
                             </div>
@@ -2067,7 +2193,7 @@ function SchoolDashboardInner() {
                                     type="button"
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    className="h-7 px-2 text-[12px] text-[#176f5f] hover:bg-[#e8f3ee]"
                                     onClick={() => exportReportById(String(row._id))}
                                   >
                                     <Download className="mr-1 h-3 w-3" />
@@ -2081,7 +2207,7 @@ function SchoolDashboardInner() {
                                     type="button"
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    className="h-7 px-2 text-[12px] text-[#176f5f] hover:bg-[#e8f3ee]"
                                     onClick={() => {
                                       updateExpenseApproval(String(row._id), 'Approved')
                                       toast.success(`Approved ${row.reference}.`)
@@ -2098,7 +2224,7 @@ function SchoolDashboardInner() {
                                     type="button"
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 px-2 text-[10px] text-[#176f5f] hover:bg-[#e8f3ee]"
+                                    className="h-7 px-2 text-[12px] text-[#176f5f] hover:bg-[#e8f3ee]"
                                     onClick={() => {
                                       updateTripStatus(String(row._id), 'In Progress')
                                       toast.success(`${row.trip} started.`)
@@ -2612,16 +2738,16 @@ function SchoolDashboardInner() {
                     <DialogDescription>{subtitle}</DialogDescription>
                   </DialogHeader>
                   <div className="space-y-3">
-                    <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[11px] sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-[#e6ece8] bg-[#f8faf8] p-3.5 text-[13px] sm:grid-cols-2">
                       {fields.map((f) => (
                         <div key={f.label}>
-                          <span className="block text-[9px] font-semibold uppercase tracking-wider text-[#76857f]">{f.label}</span>
+                          <span className="block text-[11.5px] font-semibold uppercase tracking-wider text-[#76857f]">{f.label}</span>
                           <strong className="mt-0.5 block font-medium text-[#19332e]">{f.value || '—'}</strong>
                         </div>
                       ))}
                     </div>
                     {note && (
-                      <div className="rounded-lg border border-[#d6e4dc] bg-[#f3f8f5] p-2.5 text-[10px] text-[#31584e]">
+                      <div className="rounded-lg border border-[#d6e4dc] bg-[#f3f8f5] p-2.5 text-[12px] text-[#31584e]">
                         {note}
                       </div>
                     )}
@@ -2771,6 +2897,96 @@ function SchoolDashboardInner() {
             toast.success(`Download logged for ${doc.fileName}`)
           }}
         />
+
+        {/* Add Another School Tenant Dialog */}
+        <Dialog open={addSchoolOpen} onOpenChange={setAddSchoolOpen}>
+          <DialogContent className="action-dialog max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[#176f5f]" />
+                Register Another School Workspace
+              </DialogTitle>
+              <DialogDescription>
+                Provision an isolated school tenant under your Go Drop account with custom campuses and its own fleet, student, and financial ledger.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-3.5 py-2 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">School name *</label>
+                <Input
+                  value={newSchoolName}
+                  onChange={(e) => setNewSchoolName(e.target.value)}
+                  placeholder="e.g. Lakeview Preparatory School"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">City</label>
+                <Input value={newSchoolCity} onChange={(e) => setNewSchoolCity(e.target.value)} placeholder="Mwanza" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">Country</label>
+                <Input value={newSchoolCountry} onChange={(e) => setNewSchoolCountry(e.target.value)} placeholder="Tanzania" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">Primary campus</label>
+                <Input value={newPrimaryCampus} onChange={(e) => setNewPrimaryCampus(e.target.value)} placeholder="Main Campus" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">Second campus (optional)</label>
+                <Input value={newSecondaryCampus} onChange={(e) => setNewSecondaryCampus(e.target.value)} placeholder="e.g. East Annex" />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">Plan tier</label>
+                <Select value={newSchoolPlan} onValueChange={(v) => v && setNewSchoolPlan(v as SaasPlan)}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Starter">Starter</SelectItem>
+                    <SelectItem value="Growth">Growth</SelectItem>
+                    <SelectItem value="Multi-Campus Network">Multi-Campus Network</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[12.5px] font-semibold text-[#314840]">Initial workspace data</label>
+                <Select value={newSchoolSeedMode} onValueChange={(v) => v && setNewSchoolSeedMode(v as 'sample' | 'clean')}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="clean">Clean empty workspace</SelectItem>
+                    <SelectItem value="sample">Sample transport template</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setAddSchoolOpen(false)}>Cancel</Button>
+              <Button
+                className="primary-action"
+                onClick={() => {
+                  const res = createAdditionalSchool({
+                    schoolName: newSchoolName,
+                    city: newSchoolCity,
+                    country: newSchoolCountry,
+                    primaryCampus: newPrimaryCampus,
+                    secondaryCampus: newSecondaryCampus,
+                    plan: newSchoolPlan,
+                    seedMode: newSchoolSeedMode,
+                  })
+                  if (!res.ok) {
+                    toast.error(res.error)
+                    return
+                  }
+                  setAddSchoolOpen(false)
+                  setNewSchoolName('')
+                  setNewSecondaryCampus('')
+                  setActivePage('Overview')
+                  toast.success(`Created and switched to ${res.school?.name}.`)
+                }}
+              >
+                <Plus className="mr-1.5 h-3.5 w-3.5" /> Create School Workspace
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         <div className="mobile-bottom-nav">
           {[

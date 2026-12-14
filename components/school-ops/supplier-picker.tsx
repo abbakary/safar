@@ -57,7 +57,7 @@ export function SupplierPicker({
             <button
               type="button"
               onClick={() => setSelectedId(isCreating ? (suppliers[0]?.id ?? '__new__') : '__new__')}
-              className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#176f5f] hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#176f5f] hover:underline"
             >
               <Plus className="h-3 w-3" />
               {isCreating ? 'Select existing supplier' : 'Create new supplier'}
@@ -83,17 +83,17 @@ export function SupplierPicker({
       {standaloneNew && <input type="hidden" name="supplierId" value="__new__" />}
 
       {!isCreating && selectedSupplier && (
-        <div className="rounded-xl border border-[#dce8e1] bg-[#f7faf8] p-3 text-[10px]">
+        <div className="rounded-xl border border-[#dce8e1] bg-[#f7faf8] p-3 text-[12px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <strong className="flex items-center gap-1.5 text-[11px] text-[#19332e]">
+            <strong className="flex items-center gap-1.5 text-[14.5px] text-[#19332e]">
               <Building2 className="h-3.5 w-3.5 text-[#176f5f]" />
               {selectedSupplier.name} ({selectedSupplier.supplierCode})
             </strong>
-            <span className="rounded-md bg-[#e8f3ee] px-2 py-0.5 text-[9px] font-semibold text-[#176f5f]">
+            <span className="rounded-md bg-[#e8f3ee] px-2 py-0.5 text-[11.5px] font-semibold text-[#176f5f]">
               {selectedSupplier.status} · {selectedSupplier.paymentTerms}
             </span>
           </div>
-          <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[9px] text-[#52645e] sm:grid-cols-2">
+          <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-[11.5px] text-[#52645e] sm:grid-cols-2">
             <span>Contact: <strong>{selectedSupplier.contactPerson}</strong> ({selectedSupplier.phone})</span>
             <span>Email: <strong>{selectedSupplier.email || '—'}</strong></span>
             <span>TIN / VRN: <strong>{selectedSupplier.tinNumber}</strong>{selectedSupplier.vrnNumber ? ` / ${selectedSupplier.vrnNumber}` : ''}</span>
@@ -110,8 +110,8 @@ export function SupplierPicker({
           <div className="mb-2.5 flex items-center gap-2 border-b border-[#dce9e2] pb-2">
             <Building2 className="h-4 w-4 text-[#176f5f]" />
             <div>
-              <strong className="block text-[11px] text-[#19332e]">New supplier profile</strong>
-              <span className="block text-[9px] text-[#6d7d75]">
+              <strong className="block text-[14.5px] text-[#19332e]">New supplier profile</strong>
+              <span className="block text-[11.5px] text-[#6d7d75]">
                 Complete supplier registration details; saved automatically to the Go Drop supplier directory.
               </span>
             </div>
